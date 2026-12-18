@@ -324,7 +324,7 @@ for (const [k, r] of Object.entries(RB)) {
   const wx = east ? r.x2 - T / 2 : r.x1 + T / 2;
   for (let i = 0; i < n; i++) {
     const zc = n === 1 ? cz : cz + (i === 0 ? -2.5 : 2.5);
-    const sp = spot(wx + (east ? -5.2 : 5.2), 5.2, zc, wx, 2.3, zc, 0xfff1de, 330, Math.PI / 8, 0.9); if (k === 'A') flickerA.push({ l: sp, I: sp.intensity, home: sp.position.clone(), sway: 0.9 });
+    const sp = spot(wx + (east ? -5.2 : 5.2), 5.2, zc, wx, 2.3, zc, k === 'D' ? rc.light : 0xfff1de, 330, Math.PI / 8, 0.9); if (k === 'A') flickerA.push({ l: sp, I: sp.intensity, home: sp.position.clone(), sway: 0.9 });
   }
 }
 // 동굴: 어둡고 따뜻하게
@@ -492,7 +492,7 @@ CONFIG.hall.panels.forEach((p, i) => {
 // 문 위 표지판 + 문턱 빛
 function sign(room, color, x, y, z, yaw) {
   const rc = CONFIG.rooms[room];
-  const p = basicPlane(3.6, 1.1, cardTexture(3.6, 1.1, [{ text: rc.label, size: 62, color, weight: 700, gap: 4 }, { text: rc.artist, size: 50, color: '#e4e1d8' }], { bg: 'rgba(0,0,0,0)', ppm: 200, pad: 10 }), { transparent: true });
+  const p = basicPlane(3.6, 1.1, cardTexture(3.6, 1.1, [{ text: rc.title || rc.label, size: 62, color, weight: 700, gap: 4 }, { text: rc.artist, size: 50, color: '#e4e1d8' }], { bg: 'rgba(0,0,0,0)', ppm: 200, pad: 10 }), { transparent: true });
   p.position.set(x, y, z); p.rotation.y = yaw; world.add(p);
 }
 sign('A', '#e0584d', -9.78, 5.2, -5, Math.PI / 2);

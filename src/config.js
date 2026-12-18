@@ -55,7 +55,7 @@ export const CONFIG = {
     A: { label: 'ROOM A', artist: '권은영', ratio: [16, 9], accent: 0xe0584d, light: 0xff6a5a, lightI: 110, works: [] },
     B: { label: 'ROOM B', artist: '한유지', ratio: [4, 3],  accent: 0x3fb8b0, light: 0x4fd1c5, lightI: 110, works: [] },
     C: { label: 'ROOM C', artist: '박민호', ratio: [16, 9], accent: 0x9a9ca4, light: 0xffffff, lightI: 60,  works: [] },
-    D: { label: 'ROOM D', artist: '장태원', ratio: [16, 9], accent: 0x9a9ca4, light: 0xffffff, lightI: 60,  works: [] },
+    D: { label: 'ROOM D', title: '와유(臥遊)의 방', artist: '장태원', ratio: [16, 9], accent: 0x8a6a45, light: 0xd2a24a, lightI: 60,  works: [] },   // 어두운 벽 · 황토색 조명 · 갈색 테두리/소품 (작가 요청)
   },
 
   // ---- 소리 -------------------------------------------------------------
