@@ -47,8 +47,10 @@ body.is-mobile #overlay { display: none; }
 #go-intent span { margin-left: 8px; padding: 2px 7px; border: 1px solid #8d8e98; border-bottom-width: 3px; border-radius: 5px; font-size: 12px; }
 #go-intent:hover { background: #e8e6e1; color: #050506; }
 
-#map { position: fixed; right: 16px; top: 16px; z-index: 24; display: none; width: 140px; padding: 5px; background: rgba(10,10,12,.72); border: 1px solid #4a4b52; pointer-events: none; transition: width .15s; }
-#map.big { width: 330px; pointer-events: auto; cursor: crosshair; border-color: #b9b5aa; }
+#map-btn { position: fixed; right: 16px; top: 16px; z-index: 26; display: none; width: 46px; height: 46px; padding: 0; background: rgba(14,14,17,.8); border: 1px solid #5a5b63; cursor: pointer; }
+#map-btn:hover { background: #2a2b31; }
+#map { position: fixed; right: 16px; top: 72px; z-index: 24; display: none; width: 330px; padding: 5px; background: rgba(10,10,12,.88); border: 1px solid #b9b5aa; cursor: crosshair; }
+#map.big { display: block; }
 #map-hint { display: none; font-size: 13px; color: #e4e1d8; text-align: center; padding: 2px 0 6px; font-weight: 700; }
 #map.big #map-hint { display: block; }
 #map-wrap { position: relative; line-height: 0; }

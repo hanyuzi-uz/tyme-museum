@@ -658,20 +658,21 @@ function advance() {
 }
 
 // ---------------------------------------------------------------- 입력 · 안내
+const cursorPhase = () => started && mode !== 'free' && mode !== 'idle';   // 복도: 시점 고정 + 마우스 커서로 클릭
 const keys = {};
 addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code === 'KeyM') toggleSound();
   if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat && started) toggleMenu(); return; }
   if (e.code === 'Escape' && menuOpen) { closeMenu(false); $('overlay').style.display = 'flex'; return; }
-  if (!controls.isLocked) return;
+  if (!(controls.isLocked || cursorPhase())) return;
   if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat) {
     e.preventDefault();
     if (modalOpen) return closeModal();
     if (mode === 'wall' || mode === 'cave' || mode === 'curtain') advance();
     return;
   }
-  if (e.code === 'KeyI' && !e.repeat && !modalOpen && mode !== 'idle') { goIntent(); return;
+  if (e.code === 'KeyI' && !e.repeat && !modalOpen && started && camera.position.z > 16.2) { goIntent(); return;
   }
   if ((e.code === 'KeyW' || e.code === 'ArrowUp') && !e.repeat && !modalOpen && (mode === 'wall' || mode === 'cave' || mode === 'curtain')) advance();
 });
@@ -692,7 +693,15 @@ function pick() {
   const hits = ray.intersectObjects([...pickables, ...wallMeshes, ...(mode === 'free' ? floorMeshes : [])], false);
   return hits.length ? hits[0] : null;
 }
-document.addEventListener('click', () => {
+document.addEventListener('click', e => {
+  if (e.target.closest && e.target.closest('#go-intent, #map, #map-btn, #ctx, #overlay, #modal')) return;   // 버튼류는 각자 처리
+  if (cursorPhase()) {                         // 복도: 어디를 눌러도 다음으로 (커튼을 열 때 시점 조작 시작)
+    if (modalOpen) return closeModal();
+    if (busy()) return;
+    const wasCurtain = mode === 'curtain';
+    advance(); if (wasCurtain) controls.lock();
+    return;
+  }
   if (!controls.isLocked) return;
   if (modalOpen) return closeModal();
   if (busy()) return;
@@ -706,7 +715,7 @@ $('modal').addEventListener('click', closeModal);
 
 function setStatus(t) { $('status').textContent = t; }
 function updateStatus() {
-  const t = { wall: '클릭하면 시작합니다', cave: '클릭 · W · Enter · Space : 다음 사진 · I : 기획의도 바로가기',
+  const t = { wall: '클릭하면 시작합니다', cave: '아무 곳이나 클릭 (또는 W · Enter · Space) : 다음 사진 · 왼쪽 위 버튼 : 기획의도 보러가기',
     curtain: '커튼을 클릭하면 열립니다', free: 'W A S D 이동 · Shift 달리기 · Tab·우클릭 : 지도로 이동 · 클릭 : 확대 · M 소리 · ESC 일시정지' }[mode] || '';
   setStatus(t);
 }
@@ -727,14 +736,23 @@ function updateHint(dt) {
 $('ov-title').textContent = CONFIG.title; $('ov-sub').textContent = CONFIG.subtitle;
 $('ov-controls').innerHTML = CONFIG.controls.map(r => `<li><span class="keys">${r.keys.map(k => `<kbd>${k}</kbd>`).join('')}</span><span class="kt">${r.text}</span></li>`).join('');
 let started = false;
-$('enter').addEventListener('click', () => { initAudio(); if (actx && actx.state === 'suspended') actx.resume(); controls.lock(); });
+function startGame() {
+  started = true; mode = 'wall'; camera.position.set(0, EYE, START_Z); camera.rotation.set(0, 0, 0);
+  $('overlay').style.display = 'none'; $('status').style.display = 'block'; $('map-btn').style.display = 'block'; updateStatus();
+}
+$('enter').addEventListener('click', () => {
+  initAudio(); if (actx && actx.state === 'suspended') actx.resume();
+  if (!started) startGame(); else if (mode === 'free') controls.lock(); else $('overlay').style.display = 'none';
+});
 controls.addEventListener('lock', () => {
-  $('overlay').style.display = 'none'; $('cross').style.display = 'block'; $('status').style.display = 'block'; $('go-intent').style.display = 'block'; $('map').style.display = 'block';
-  if (!started) { started = true; mode = 'wall'; camera.position.set(0, EYE, START_Z); camera.rotation.set(0, 0, 0); }
+  $('overlay').style.display = 'none'; $('cross').style.display = 'block'; $('status').style.display = 'block'; $('map-btn').style.display = 'block';
+  if (!started) startGame();
   updateStatus();
 });
 controls.addEventListener('unlock', () => {
   if (menuOpen) return;
+  $('cross').style.display = 'none';
+  if (mode !== 'free') return;
   if (modalOpen) closeModal();
   $('cross').style.display = 'none'; $('status').style.display = 'none'; $('hint').style.opacity = 0;
   $('enter').textContent = '계속하기'; $('ov-note').textContent = 'ESC로 일시정지되었습니다';
@@ -754,26 +772,35 @@ function skipIntro() {          // 시작 벽·커튼을 즉시 치우고 자유
   anims.length = 0; camera.fov = 70; camera.updateProjectionMatrix(); mode = 'free'; updateStatus();
 }
 function teleport(sp) { skipIntro(); camera.position.set(sp.x, EYE, sp.z); camera.rotation.set(0, sp.yaw, 0); vel.set(0, 0, 0); stepSound(); }
-function goIntent() { if (modalOpen) closeModal(); teleport({ x: 0, z: 19.5, yaw: 0 }); if (menuOpen || !controls.isLocked) { closeMenu(false); if (started) controls.lock(); } }
+function goIntent() {            // 커튼 앞으로 이동 → 커튼이 저절로 열려 기획의도가 보임
+  if (modalOpen) closeModal();
+  if (menuOpen) closeMenu(false);
+  if (startWall.parent) world.remove(startWall);
+  anims.length = 0; camera.fov = 70; camera.updateProjectionMatrix();
+  camera.position.set(0, EYE, standZ(N)); camera.rotation.set(0, 0, 0); vel.set(0, 0, 0); stepSound();
+  caveK = N;
+  if (mode !== 'free') { mode = 'curtain'; openCurtain(); }   // 아직 닫혀 있으면 자동으로 열기
+  controls.lock();                                              // 열린 뒤 바로 둘러볼 수 있게
+}
 $('go-intent').addEventListener('click', e => { e.stopPropagation(); goIntent(); });
 {
-  const items = [['intent', '기획의도 보러가기'], ['home', SPOTS.home.label], ...['A', 'B', 'C', 'D'].map(k => [k, `방 ${k} · ${CONFIG.rooms[k].artist}`])];
+  const items = [['home', SPOTS.home.label], ...['A', 'B', 'C', 'D'].map(k => [k, `방 ${k} · ${CONFIG.rooms[k].artist}`])];
   $('ctx-list').innerHTML = items.map(([k, t]) => `<button data-k="${k}">${t}</button>`).join('');
   $('ctx-list').addEventListener('click', e => {
     const k = e.target.dataset && e.target.dataset.k; if (!k) return;
-    if (k === 'intent') { closeMenu(true); return goIntent(); }
     teleport(SPOTS[k]); closeMenu(true);
   });
 }
-function closeMenu(relock) { menuOpen = false; $('ctx').classList.remove('on'); $('map').classList.remove('big'); if (relock) controls.lock(); }
+function closeMenu(relock) { menuOpen = false; $('ctx').classList.remove('on'); $('map').classList.remove('big'); if (relock && mode === 'free') controls.lock(); }
 function toggleMenu() {
-  if (mode === 'idle') return;
+  if (mode === 'idle' || !started) return;
   if (menuOpen) return closeMenu(true);
-  if (!controls.isLocked || modalOpen) return;
-  menuOpen = true; controls.unlock(); $('ctx').classList.add('on'); $('map').classList.add('big');
+  if (modalOpen || !(controls.isLocked || cursorPhase())) return;
+  menuOpen = true; if (controls.isLocked) controls.unlock(); $('ctx').classList.add('on'); $('map').classList.add('big');
 }
 addEventListener('contextmenu', e => { e.preventDefault(); toggleMenu(); });
 $('ctx').addEventListener('click', e => { if (e.target.id === 'ctx') closeMenu(true); });
+$('map-btn').addEventListener('click', e => { e.stopPropagation(); toggleMenu(); });
 
 // ---------------------------------------------------------------- 지도 (우측 상단): 평소엔 위치 표시, Tab/우클릭으로 커서를 풀면 클릭해서 이동
 const MAP_W = 320, ZMAX = TUN_END + 0.5, MAP_H = Math.round(MAP_W * (ZMAX + 10) / 44);
@@ -901,6 +928,7 @@ function step(dt) {
     if (inside && v.paused) v.play().catch(() => { }); else if (!inside && !v.paused) v.pause();
   }
   updateHint(dt);
+  { const show = started && camera.position.z > 16.2 && !menuOpen && !modalOpen; const b = $('go-intent'); if ((b.style.display === 'block') !== show) b.style.display = show ? 'block' : 'none'; }
   mapTick += dt; if (mapTick > 0.07 && window.__drawMe) { mapTick = 0; window.__drawMe(); }
 }
 function loop() {
@@ -917,7 +945,7 @@ if (DEBUG_CAM) {
   mode = qs.get('mode') || 'free'; $('overlay').style.display = 'none';
   if (qs.get('open')) { for (const m of curtainPanels) m.scale.x = 0.12; world.remove(startWall); }
   if (qs.get('wallup')) world.remove(startWall);
-  if (qs.get('map')) { $('map').style.display = 'block'; if (qs.get('map') === 'big') { $('map').classList.add('big'); } }
+  if (qs.get('map')) { $('map-btn').style.display = 'block'; if (qs.get('map') === 'big') { $('map').classList.add('big'); } }
 }
 window.__museum = { camera, scene, advance, step, render: () => renderer.render(scene, camera), get mode() { return mode; }, get caveK() { return caveK; } };   // 점검용
 loop();
