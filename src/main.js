@@ -143,6 +143,17 @@ function wrapLines(g, text, maxW) {
   return out;
 }
 // 글자 카드 텍스처. paras: [{text,size,color,gap,weight}]
+// 띄어쓰기 단위로 줄바꿈하고, 줄 수는 그대로 두면서 줄 길이가 비슷해지도록 폭을 줄여 다시 나눔
+function wordLines(g, text, w) {
+  const out = []; let cur = '';
+  for (const word of text.split(' ')) { const t = cur ? cur + ' ' + word : word; if (cur && g.measureText(t).width > w) { out.push(cur); cur = word; } else cur = t; }
+  if (cur) out.push(cur); return out;
+}
+function balancedLines(g, text, maxW) {
+  const n = wordLines(g, text, maxW).length; let lo = maxW * 0.4, hi = maxW;
+  for (let i = 0; i < 14; i++) { const mid = (lo + hi) / 2; if (wordLines(g, text, mid).length <= n) hi = mid; else lo = mid; }
+  return wordLines(g, text, hi);
+}
 function cardTexture(wm, hm, paras, o = {}) {
   const ppm = o.ppm || 300;
   const c = document.createElement('canvas'); c.width = Math.round(wm * ppm); c.height = Math.round(hm * ppm);
@@ -154,7 +165,7 @@ function cardTexture(wm, hm, paras, o = {}) {
   for (const p of paras) {
     g.font = `${(p.weight || 400) >= 500 ? 700 : 400} ${p.size}px ${FONT}`;
     g.fillStyle = p.color || '#e8e6e1';
-    for (const ln of wrapLines(g, p.text, maxW)) {
+    for (const ln of (p.balance ? balancedLines(g, p.text, maxW) : wrapLines(g, p.text, maxW))) {
       g.fillText(ln, g.textAlign === 'center' ? c.width / 2 : padX, y); y += p.size * 1.38;
     }
     y += p.gap ?? 6;
@@ -416,8 +427,8 @@ CONFIG.hall.panels.forEach((p, i) => {
   const cardW = 3.0, cardH = 1.5;
   const sents = intent.split(/(?<=[.!?。])\s+/).filter(Boolean), long_ = intent.length > 60;   // 긴 소개글은 문장마다 끊어 작게·읽기 좋게
   const card = basicPlane(cardW, cardH, cardTexture(cardW, cardH, [
-    { text: p.name, size: long_ ? 44 : 54, gap: long_ ? 8 : 10, weight: 700 },
-    ...(long_ ? sents.map(t => ({ text: t, size: 25, color: '#d6d2c8', gap: 9 })) : [{ text: intent, size: 34, color: '#d6d2c8' }])], { bg: '#121216', border: '#3a3a40', ppm: 260, pad: long_ ? 18 : 28, padX: 34 }));
+    { text: p.name, size: long_ ? 44 : 54, gap: long_ ? 14 : 10, weight: 700 },
+    ...(long_ ? sents.map(t => ({ text: t, size: 21, color: '#d6d2c8', gap: 14, balance: true })) : [{ text: intent, size: 34, color: '#d6d2c8' }])], { bg: '#121216', border: '#3a3a40', ppm: 260, pad: long_ ? 40 : 28, padX: 44 }));
   card.position.set(px, 2.15, pz); card.rotation.y = yaw; hubG.add(card);
   { const [wx_, wz_] = L2W(nx * (off + 5.5), nz * (off + 5.5)), [tx_, tz_] = L2W(px, pz);   // 벽의 사진·카드를 비추는 스포트
     spot(wx_, 8.6, wz_, tx_, 3.0, tz_, 0xfff2e0, 260, Math.PI / 11, 0.9); }
@@ -468,12 +479,13 @@ CONFIG.hall.panels.forEach((p, i) => {
   }
 }
 // 받침대 위 3D 물건: 해당 작가 쪽 받침대에 색 순서대로 간격 없이 한 줄로 (flat=true면 얇은 스캔은 눕혀서 놓음)
-function placeShelf(person, dir, ORDER, K, flat) {
+function placeShelf(person, dir, ORDER, K, flat, upright = []) {
   const face = CONFIG.hall.panels.find(p => p.name === person); const f = face && face.face;
   if (f) {
     const OBJ_K = K, shelfInfo = { nx: FACES[f][0], nz: FACES[f][1] }, [nx, nz] = FACES[f], tx = nz, tz = -nx, gl2 = new GLTFLoader(), grp = new THREE.Group(); hubG.add(grp);
     Promise.all(ORDER.map(n => new Promise(res => gl2.load(encodeURI(`${dir}/${n}.glb`), g => res(g.scene), undefined, e => { console.warn('물건 로드 실패', n, e); res(null); })))).then(objs => {
-      const list = objs.filter(Boolean).map(obj => { if (flat) { const b0 = new THREE.Box3().setFromObject(obj), sz = b0.getSize(new THREE.Vector3()); if (sz.z < 0.5 * Math.min(sz.x, sz.y)) { const pv = new THREE.Group(); pv.add(obj); obj.rotation.x = -Math.PI / 2; obj = pv; } }
+      const list = objs.map((o_, i_) => o_ && { o_, up: upright.includes(ORDER[i_]) }).filter(Boolean).map(({ o_: obj, up }) => { if (flat) { const b0 = new THREE.Box3().setFromObject(obj), sz = b0.getSize(new THREE.Vector3()); if (sz.z < 0.5 * Math.min(sz.x, sz.y)) { const pv = new THREE.Group(); pv.add(obj); obj.rotation.x = -Math.PI / 2; obj = pv; } }
+        if (up) { const rg = new THREE.Group(); rg.add(obj); obj.rotation.y += Math.PI / 2; obj = rg; }   // 세로로 세워 배치(길이 방향이 앞뒤)
         const bb = new THREE.Box3().setFromObject(obj), c = bb.getCenter(new THREE.Vector3()); obj.position.sub(new THREE.Vector3(c.x, bb.min.y, c.z)); return { obj, w: (bb.max.x - bb.min.x) * OBJ_K }; });
       list.forEach(({ obj }) => obj.traverse(m => {
         if (!m.isMesh) return;
@@ -496,7 +508,7 @@ function placeShelf(person, dir, ORDER, K, flat) {
   }
 }
 placeShelf('한유지', '한유지 물건', ['명상록', '도둑맞은집중력', '단무지', '보편타당한당신_팜플렛', '휴지', '수첩', '울장갑', '마우스'], 3.2, false);
-placeShelf('장태원', '장태원 물건', ['코카콜라제로라벨', '펜뚜껑_분홍', '이음카드', '리필심', '카누스틱', '펜뚜껑_하늘', '하트책갈피', '펜뚜껑_보라', '플래너'], 5.5, true);
+placeShelf('장태원', '장태원 물건', ['코카콜라제로라벨', '펜뚜껑_분홍', '이음카드', '리필심', '카누스틱', '펜뚜껑_하늘', '하트책갈피', '펜뚜껑_보라', '플래너'], 5.5, true, ['코카콜라제로라벨']);
 // 받침대 위 물건 클릭 → 항공(위에서 내려다보기) 시점. 눈에 안 보이는 큰 클릭 영역을 줄 전체에 둠
 for (const p of CONFIG.hall.panels) {
   const [nx, nz] = FACES[p.face];
