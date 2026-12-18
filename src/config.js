@@ -22,7 +22,7 @@ export const CONFIG = {
   // 한 줄 설명은 assets/captions.txt 에 "1 | 설명" 형식으로 적으면 됩니다.
   lobby: {
     dir: 'assets/lobby-photos',
-    count: 7,
+    count: 6,
     captionsFile: 'assets/captions.txt',
   },
 
