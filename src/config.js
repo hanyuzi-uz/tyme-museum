@@ -24,18 +24,20 @@ export const CONFIG = {
 
   // ---- 중앙 홀 ---------------------------------------------------------
   hall: {
-    wallDist: 3.8,   // [구조] 받침대 중심에서 검은 기둥 벽까지 거리(m)
-    wallW: 4.6,      // [구조] 검은 벽 폭(m) — 벽끝~이웃 벽 사이가 빛이 새는 틈
-    wallT: 0.5,      // [구조] 벽 두께(m)
-    wallH: 6,        // [구조] 검은 벽 높이(m) — 높은 기둥처럼
-    // 받침대 4면 = 4명. 면: N(북) E(동) S(남) W(서)
+    // 받침대는 정사각형을 45° 돌린 다이아몬드. 각 면이 전시실 쪽을 바라봄.
+    // 면 N=방A(권은영) · E=방B(한유지) · W=방C(박민호) · S=방D(장태원)
+    pedHalf: 3.6,    // [구조] 받침대 한 변의 절반(m)
+    wallDist: 2.0,   // [구조] 받침대 중심에서 안쪽 검은 벽까지 거리(m)
+    wallW: 3.2,      // [구조] 검은 벽 폭(m) — 벽끝과 이웃 벽 사이가 빛이 새는 틈
+    wallT: 0.4,      // [구조] 벽 두께(m)
+    wallH: 6,        // [구조] 검은 벽 높이(m)
     panels: [
       { face: 'N', name: '권은영', photo: 'assets/hall-photos/1.jpg' },
-      { face: 'E', name: '박민호', photo: 'assets/hall-photos/2.jpg' },
+      { face: 'E', name: '한유지', photo: 'assets/hall-photos/4.jpg' },
       { face: 'S', name: '장태원', photo: 'assets/hall-photos/3.jpg' },
-      { face: 'W', name: '한유지', photo: 'assets/hall-photos/4.jpg' },
+      { face: 'W', name: '박민호', photo: 'assets/hall-photos/2.jpg' },
     ],
-    // 각자 기획의도: assets/hall-intents.txt 에 "1 | 내용" (1=N, 2=E, 3=S, 4=W)
+    // 각자 기획의도: assets/hall-intents.txt 에 "1 | 내용" (1=권은영 2=한유지 3=장태원 4=박민호)
     intentsFile: 'assets/hall-intents.txt',
     // 받침대 위 3D 작품(.glb). 파일이 준비되면 추가하세요.
     // 예) { face: 'N', file: 'assets/hall-3d/권은영.glb', scale: 1 }

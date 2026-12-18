@@ -40,6 +40,8 @@ const START_Z = PHOTO_Z0 + 9;          // 시작 위치 (벽 앞 4.6m)
 const CURTAIN_Z = 16.2;
 const standZ = k => PHOTO_Z0 + VIEW_D - SP * k;   // k번째 사진 앞 서는 자리 (k=N 이면 커튼 앞)
 const EYE = 1.65;
+const HUB_ROT = Math.PI / 4;           // 홀 중앙 구조물을 45° 돌려 다이아몬드 배치
+const L2W = (x, z) => [x * Math.cos(HUB_ROT) + z * Math.sin(HUB_ROT), -x * Math.sin(HUB_ROT) + z * Math.cos(HUB_ROT)];
 
 // ---------------------------------------------------------------- 유틸
 const matCache = new Map();
@@ -59,6 +61,7 @@ function box(x, y, z, w, h, d, mat, opts = {}) {
   if (opts.block !== false) wallMeshes.push(m);
   return m;
 }
+function addOBB(cx, cz, hw, hd, ang) { colliders.push({ obb: true, cx, cz, hw, hd, c: Math.cos(ang), s: Math.sin(ang) }); }
 function addCollider(minX, maxX, minZ, maxZ) { colliders.push({ minX, maxX, minZ, maxZ }); return colliders[colliders.length - 1]; }
 
 // 색 지정: 숫자 또는 {lo, up, split} (아래/위 2톤)
@@ -209,11 +212,12 @@ wall(-2.5, TUN_END, 2.5, TUN_END, TUN_H, 0, CAVE, OUT);
 
 // 기획의도 검은 벽 (폭 4m) — 터널 쪽(+z) 면에 문장 표시
 const PART_Z = 13.2;
-box(0, 2.0, PART_Z, 4, 4, T, std(0x000000, 1));
-addCollider(-2 - T / 2, 2 + T / 2, PART_Z - T / 2, PART_Z + T / 2);
+const partMats = [];
+{ const pm = new THREE.MeshStandardMaterial({ color: 0, roughness: 1, transparent: true }); partMats.push(pm);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(4, 4, T), pm); m.position.set(0, 2.0, PART_Z); world.add(m); }   // 충돌 없음: 걸어서 통과
 {
   const paras = [{ text: CONFIG.intent.title, size: 70, gap: 18, weight: 300 }, ...CONFIG.intent.lines.map(t => ({ text: t, size: 46, color: '#d9d6cd', gap: 6 }))];
-  const p = basicPlane(3.6, 2.7, cardTexture(3.6, 2.7, paras, { bg: '#000', ppm: 300 }));
+  const p = basicPlane(3.6, 2.7, cardTexture(3.6, 2.7, paras, { bg: '#000', ppm: 300 }), { transparent: true }); partMats.push(p.material);
   p.position.set(0, 2.05, PART_Z + T / 2 + 0.01); world.add(p);
 }
 
@@ -245,7 +249,8 @@ function spot(x, y, z, tx, ty, tz, color, intensity, angle, pen = 0.6, dist = 0)
 const hallMain = spot(0, 9.6, 0, 0, 0.9, 0, 0xfff3e0, 900, Math.PI / 7, 0.7);
 const FACES = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
 for (const [id, [nx, nz]] of Object.entries(FACES)) {
-  spot(nx * 3.2, 8.6, nz * 3.2, nx * 1.1, 1.0, nz * 1.1, 0xfff6ea, 260, Math.PI / 11, 0.7);
+  const [sx, sz] = L2W(nx * 3.9, nz * 3.9), [tx, tz] = L2W(nx * 2.9, nz * 2.9);
+  spot(sx, 8.6, sz, tx, 0.9, tz, 0xfff6ea, 260, Math.PI / 10, 0.7);
 }
 // 전시실 입구 위: 테마 색이 홀로 새어 나옴
 point(-8.8, 3.4, -5, CONFIG.rooms.A.light, 70, 9);
@@ -261,79 +266,81 @@ for (const [k, r] of Object.entries(RB)) {
 point(0, 3.6, 13, 0xd8b784, 18, 9);
 for (let z = 20; z < TUN_END - 2; z += 8) point(0, 3.7, z, 0xc9a56a, 14, 10);
 
-// ---------------------------------------------------------------- 홀: 받침대 + 검은 벽 4장
-const PED = 2, PED_H = 0.9;
-box(0, PED_H / 2, 0, PED * 2, PED_H, PED * 2, std(0x3b3c44, 0.6));
-addCollider(-PED - 0.1, PED + 0.1, -PED - 0.1, PED + 0.1);
+// ---------------------------------------------------------------- 홀: 다이아몬드 받침대 + 가운데 검은 기둥 벽 4장
+// 받침대(정사각형)를 45° 돌려 각 면이 전시실 A·B·C·D 쪽을 바라보게 함.
+//  N면=A(권은영, 북서) · E면=B(한유지, 북동) · W면=C(박민호, 남서) · S면=D(장태원, 남동)
+const HB = CONFIG.hall, PED = HB.pedHalf, PED_H = 0.9;
+const hubG = new THREE.Group(); hubG.rotation.y = HUB_ROT; world.add(hubG);
 {
+  const pm = new THREE.Mesh(new THREE.BoxGeometry(PED * 2, PED_H, PED * 2), std(0x3b3c44, 0.6)); pm.position.y = PED_H / 2; hubG.add(pm); wallMeshes.push(pm);
   const t = new THREE.Mesh(new THREE.BoxGeometry(PED * 2 + 0.1, 0.04, PED * 2 + 0.1), new THREE.MeshStandardMaterial({ color: 0x55565f, roughness: 0.3, metalness: 0.2 }));
-  t.position.set(0, PED_H + 0.02, 0); world.add(t);
+  t.position.set(0, PED_H + 0.02, 0); hubG.add(t);
+  addOBB(0, 0, PED + 0.1, PED + 0.1, HUB_ROT);
 }
 const RAINBOW = [0xe53935, 0xfb8c00, 0xfdd835, 0x43a047, 0x1e88e5, 0x3949ab, 0x8e24aa];
 const placeholders = {};       // 면별 자리표시 상자(모델이 들어오면 제거)
-const hallObjs = [];
 const modalData = {};          // 클릭 확대용 데이터
 let pickId = 0;
 function registerPick(mesh, kind, data) {
   mesh.userData.kind = kind; mesh.userData.pid = ++pickId; modalData[pickId] = data; pickables.push(mesh);
 }
+const OBJ_D = (HB.wallDist + HB.wallT / 2 + PED) / 2;   // 3D 작품이 놓이는 거리(벽 바깥면 ~ 받침대 가장자리 가운데)
 
 CONFIG.hall.panels.forEach((p, i) => {
   const [nx, nz] = FACES[p.face];
-  const D = CONFIG.hall.wallDist, W = CONFIG.hall.wallW, H = CONFIG.hall.wallH, PT = CONFIG.hall.wallT;
-  const cx = nx * D, cz = nz * D;
-  // 받침대 앞에 선 높은 검은 기둥(벽). 벽과 벽 사이는 열려 있어 모서리로 빛이 새어 나옴
-  if (nx === 0) { box(cx, H / 2, cz, W, H, PT, std(BLACK, 1)); addCollider(cx - W / 2 - 0.1, cx + W / 2 + 0.1, cz - PT / 2, cz + PT / 2); }
-  else { box(cx, H / 2, cz, PT, H, W, std(BLACK, 1)); addCollider(cx - PT / 2, cx + PT / 2, cz - W / 2 - 0.1, cz + W / 2 + 0.1); }
-  // 바깥(관람객 쪽) 면에 사진·카드
+  const D = HB.wallDist, W = HB.wallW, H = HB.wallH, PT = HB.wallT;
   const yaw = Math.atan2(nx, nz);
-  const off = PT / 2 + 0.03;
-  const px = cx + nx * off, pz = cz + nz * off;
+  // 받침대 한가운데에 세운 높은 검은 벽 (벽과 벽 사이는 열려 있어 모서리 틈으로 빛이 새어 나옴)
+  const wm = new THREE.Mesh(new THREE.BoxGeometry(W, H, PT), std(BLACK, 1));
+  wm.position.set(nx * D, H / 2, nz * D); wm.rotation.y = yaw; hubG.add(wm); wallMeshes.push(wm);
+  // 벽 바깥면(작품 쪽)에 사진·기획의도 카드
+  const off = D + PT / 2 + 0.03;
+  const px = nx * off, pz = nz * off;
   const intent = intents[i + 1] || '기획의도 작성 예정';
-  const photo = basicPlane(3.9, 2.4, null, { color: 0x202024, transparent: true });
-  photo.position.set(px, 3.7, pz); photo.rotation.y = yaw; world.add(photo);
+  const photo = basicPlane(3.0, 1.9, null, { color: 0x202024, transparent: true });
+  photo.position.set(px, 4.0, pz); photo.rotation.y = yaw; hubG.add(photo);
   loadTex(p.photo, tex => {
     if (!tex) return;
     photo.material.map = tex; photo.material.color.set(0xffffff); photo.material.needsUpdate = true;
-    const r = tex.image.width / tex.image.height, maxW = 3.9, maxH = 2.4;
+    const r = tex.image.width / tex.image.height, maxW = 3.0, maxH = 1.9;
     let w = maxH * r, h = maxH; if (w > maxW) { w = maxW; h = maxW / r; }
-    photo.scale.set(w / 3.9, h / 2.4, 1);
+    photo.scale.set(w / 3.0, h / 1.9, 1);
   });
   registerPick(photo, 'hall', { img: p.photo, title: p.name, text: intent });
-  const cardW = 3.9, cardH = 1.5;
+  const cardW = 3.0, cardH = 1.5;
   const card = basicPlane(cardW, cardH, cardTexture(cardW, cardH, [
-    { text: p.name, size: 56, gap: 10, weight: 700 }, { text: intent, size: 36, color: '#d6d2c8' }], { bg: '#121216', border: '#3a3a40', ppm: 260 }));
-  card.position.set(px, 1.45, pz); card.rotation.y = yaw; world.add(card);
+    { text: p.name, size: 54, gap: 10, weight: 700 }, { text: intent, size: 34, color: '#d6d2c8' }], { bg: '#121216', border: '#3a3a40', ppm: 260 }));
+  card.position.set(px, 2.15, pz); card.rotation.y = yaw; hubG.add(card);
   registerPick(card, 'hall', { img: p.photo, title: p.name, text: intent });
-  // 받침대 위 자리표시(무지개 순서 상자) — 3D 모델이 들어오면 대체
+  // 받침대 위 자리표시(무지개 순서 상자) — 벽 앞, 받침대 가장자리 쪽. 3D 모델이 들어오면 대체
   const tx = -nz, tz = nx;   // 면의 접선 방향
   const grp = new THREE.Group();
   for (let k = 0; k < 7; k++) {
-    const o = -1.35 + k * 0.45;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), new THREE.MeshStandardMaterial({ color: RAINBOW[k], roughness: 0.5, emissive: RAINBOW[k], emissiveIntensity: 0.25 }));
-    m.position.set(nx * 1.25 + tx * o, PED_H + 0.2, nz * 1.25 + tz * o); grp.add(m);
+    const o = -1.2 + k * 0.4;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), new THREE.MeshStandardMaterial({ color: RAINBOW[k], roughness: 0.5, emissive: RAINBOW[k], emissiveIntensity: 0.25 }));
+    m.position.set(nx * OBJ_D + tx * o, PED_H + 0.18, nz * OBJ_D + tz * o); grp.add(m);
   }
-  world.add(grp); placeholders[p.face] = grp;
-  // 면 이름 표식
-  const tagG = new THREE.Group(); tagG.rotation.y = Math.atan2(nx, nz); world.add(tagG);
-  const tag = basicPlane(1.4, 0.3, cardTexture(1.4, 0.3, [{ text: p.name, size: 40, color: '#cfccc4' }], { bg: '#2a2b31', ppm: 200, pad: 6 }));
-  tag.rotation.x = -Math.PI / 2; tag.position.set(0, PED_H + 0.055, 1.7); tagG.add(tag);
+  hubG.add(grp); placeholders[p.face] = grp;
+  // 받침대 가장자리 이름표
+  const tag = basicPlane(1.4, 0.3, cardTexture(1.4, 0.3, [{ text: p.name, size: 40, color: '#cfccc4', weight: 700 }], { bg: '#2a2b31', ppm: 200, pad: 6 }));
+  tag.rotation.x = -Math.PI / 2; tag.rotation.z = Math.atan2(nx, nz) + Math.PI; tag.position.set(nx * (PED - 0.35), PED_H + 0.055, nz * (PED - 0.35)); hubG.add(tag);
 });
-// 모서리 틈: 벽 뒤(받침대 쪽)에서 새어 나오는 간접조명
+// 모서리 틈: 벽 사이로 새어 나오는 간접조명
 {
-  const hh = CONFIG.hall;
+  const gm = HB.wallDist + 0.0;
   const cvs = document.createElement('canvas'); cvs.width = 64; cvs.height = 256; const g = cvs.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(255,236,205,0)'); gr.addColorStop(0.12, 'rgba(255,236,205,.55)'); gr.addColorStop(0.5, 'rgba(255,230,195,.9)'); gr.addColorStop(0.88, 'rgba(255,236,205,.55)'); gr.addColorStop(1, 'rgba(255,236,205,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
   const glowMap = new THREE.CanvasTexture(cvs);
+  const gh = HB.wallH - 0.4;
   for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-    // 빛 번짐 띠: 틈 안쪽에서 대각선 방향으로 바라보는 세로 평면 두 장(십자) — 어느 방향에서 봐도 보이게
     for (const rot of [Math.PI / 4, -Math.PI / 4]) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, hh.wallH - 0.3), new THREE.MeshBasicMaterial({ map: glowMap, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-      m.position.set(sx * (hh.wallDist - 0.1), (hh.wallH - 0.3) / 2 + 0.1, sz * (hh.wallDist - 0.1)); m.rotation.y = rot; world.add(m);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, gh), new THREE.MeshBasicMaterial({ map: glowMap, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      m.position.set(sx * (gm - 0.1), gh / 2 + 0.2, sz * (gm - 0.1)); m.rotation.y = rot; hubG.add(m);
     }
-    point(sx * (hh.wallDist - 0.6), 1.8, sz * (hh.wallDist - 0.6), 0xffe2b8, 55, 11);   // 바닥으로 번지는 빛
-    spot(sx * 2.6, 2.4, sz * 2.6, sx * 7.5, 0, sz * 7.5, 0xffe6c0, 120, Math.PI / 6, 0.9);   // 틈을 지나 바깥 바닥으로 퍼지는 빛
+    const [px, pz] = L2W(sx * (gm + 0.3), sz * (gm + 0.3)), [qx, qz] = L2W(sx * 7, sz * 7);
+    point(px, 2.2, pz, 0xffe2b8, 40, 10);                                            // 틈 주변으로 번지는 빛
+    spot(px, 3.0, pz, qx, 0, qz, 0xffe6c0, 110, Math.PI / 6, 0.9);                    // 틈을 지나 바닥으로 퍼지는 빛
   }
 }
 // 3D 작품(.glb)
@@ -344,8 +351,8 @@ CONFIG.hall.panels.forEach((p, i) => {
       const obj = g.scene; const bb = new THREE.Box3().setFromObject(obj); const c = bb.getCenter(new THREE.Vector3());
       obj.position.sub(new THREE.Vector3(c.x, bb.min.y, c.z));
       const wrap = new THREE.Group(); wrap.add(obj); wrap.scale.setScalar(m.scale || 1);
-      const [nx, nz] = FACES[m.face]; wrap.position.set(nx * 1.1, PED_H + 0.04, nz * 1.1); world.add(wrap);
-      if (placeholders[m.face]) { world.remove(placeholders[m.face]); delete placeholders[m.face]; }
+      const [nx, nz] = FACES[m.face]; wrap.position.set(nx * OBJ_D, PED_H + 0.04, nz * OBJ_D); wrap.rotation.y = Math.atan2(nx, nz); hubG.add(wrap);
+      if (placeholders[m.face]) { hubG.remove(placeholders[m.face]); delete placeholders[m.face]; }
     }, undefined, e => console.warn('GLB 로드 실패', m.file, e));
   }
 }
@@ -675,7 +682,13 @@ $('ctx').addEventListener('click', e => { if (e.target.id === 'ctx') closeMenu(t
 // ---------------------------------------------------------------- 자유 이동 (커튼이 열린 뒤)
 const vel = new THREE.Vector3(); const R = 0.35;
 function blocked(x, z) {
-  for (const c of colliders) if (x > c.minX - R && x < c.maxX + R && z > c.minZ - R && z < c.maxZ + R) return true;
+  for (const c of colliders) {
+    if (c.obb) {
+      const dx = x - c.cx, dz = z - c.cz, xl = dx * c.c - dz * c.s, zl = dx * c.s + dz * c.c;
+      if (Math.abs(xl) < c.hw + R && Math.abs(zl) < c.hd + R) return true; else continue;
+    }
+    if (x > c.minX - R && x < c.maxX + R && z > c.minZ - R && z < c.maxZ + R) return true;
+  }
   return false;
 }
 function moveFree(dt) {
@@ -708,6 +721,7 @@ function step(dt) {
     const d = Math.abs(cz - c.z); const o = d < 1.3 ? 0.18 + 0.82 * (d / 1.3) : 1;
     c.ph.material.opacity = o; c.card.material.opacity = o;
   }
+  { const d = Math.abs(cz - PART_Z), o = d < 1.6 ? 0.1 + 0.9 * (d / 1.6) : 1; for (const m of partMats) m.opacity = o; }   // 기획의도 벽은 가까이 가면 투명해져 통과
   // 동굴은 안개로 어둡게, 홀·전시실은 멀리까지
   const inCave = cz > 16;
   const tn = inCave ? 3 : 40, tf = inCave ? 24 : 140;
