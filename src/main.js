@@ -13,7 +13,7 @@ const IS_MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth
 if (IS_MOBILE && !DEBUG_CAM) document.body.classList.add('is-mobile');
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
-const PR_MAX = Math.min(devicePixelRatio, 1.25); let pr = PR_MAX;   // 해상도 상한(화면이 느리면 자동으로 낮춤)
+const PR_MAX = Math.min(devicePixelRatio, 2); let pr = PR_MAX;   // 해상도 상한(화면이 느리면 자동으로 낮춤)
 renderer.setPixelRatio(pr);
 renderer.setSize(innerWidth, innerHeight);
 const scene = new THREE.Scene();
@@ -226,7 +226,7 @@ const RED = { lo: 0x94605a, up: 0x1a0a0a, split: 2.5, blend: 1.5 };
 const RB = {
   A: { x1: -22, x2: -10, z1: -10, z2: 0, far: 'W', inner: RED },
   C: { x1: -22, x2: -10, z1: 0, z2: 10, far: 'W', inner: BLACK },
-  B: { x1: 10, x2: 28, z1: -14, z2: 0, far: 'E', inner: TEAL, h: 7.5 },
+  B: { x1: 10, x2: 25, z1: -12, z2: 0, far: 'E', inner: TEAL, h: 7 },
   D: { x1: 10, x2: 22, z1: 0, z2: 10, far: 'E', inner: BLACK },
 };
 // 왼쪽
@@ -234,9 +234,9 @@ wall(-22, -10, -22, 0, ROOM_H, 0, OUT, RED);   wall(-22, 0, -22, 10, ROOM_H, 0, 
 wall(-22, -10, -10, -10, ROOM_H, 0, OUT, RED); wall(-22, 0, -10, 0, ROOM_H, 0, RED, BLACK); wall(-22, 10, -10, 10, ROOM_H, 0, BLACK, OUT);
 // 오른쪽
 const BH = RB.B.h;   // 한유지 방은 더 크고 천장이 높음 (x 10~28, z -14~0)
-wall(28, -14, 28, 0, BH, 0, TEAL, OUT);        wall(22, 0, 22, 10, ROOM_H, 0, BLACK, OUT);
-wall(10, -14, 28, -14, BH, 0, OUT, TEAL);      wall(10, -14, 10, -10, BH, 0, OUT, TEAL);
-wall(10, 0, 22, 0, BH, 0, TEAL, BLACK);        wall(22, 0, 28, 0, BH, 0, TEAL, OUT);       wall(10, 10, 22, 10, ROOM_H, 0, BLACK, OUT);
+wall(25, -12, 25, 0, BH, 0, TEAL, OUT);        wall(22, 0.2, 22, 10, ROOM_H, 0, BLACK, OUT);
+wall(10, -12, 25, -12, BH, 0, OUT, TEAL);      wall(10, -12, 10, -10, BH, 0, OUT, TEAL);
+wall(10, 0, 22, 0, BH, 0, TEAL, BLACK);        wall(22, 0, 25, 0, BH, 0, TEAL, OUT);     wall(10, 10, 22, 10, ROOM_H, 0, BLACK, OUT);
 // 홀 북쪽
 wall(-10, -10, 10, -10, HUB_H, 0, OUT, HUB);
 // 홀 서쪽(왼쪽): 서면=전시실, 동면=홀
@@ -830,8 +830,10 @@ $('ctx').addEventListener('click', e => { if (e.target.id === 'ctx') closeMenu(t
 $('map-btn').addEventListener('click', e => { e.stopPropagation(); toggleMenu(); });
 
 // ---------------------------------------------------------------- 지도 (우측 상단): 평소엔 위치 표시, Tab/우클릭으로 커서를 풀면 클릭해서 이동
-const MAP_W = 320, ZMAX = TUN_END + 0.5, ZMIN = -14, XMIN = -22, XSPAN = 52, MAP_H = Math.round(MAP_W * (ZMAX - ZMIN) / XSPAN);
-const mx = x => (x - XMIN) / XSPAN * MAP_W, mz = z => (z - ZMIN) / (ZMAX - ZMIN) * MAP_H;
+const MAP_W = 320, ZMAX = TUN_END + 0.5, ZMIN = -12, XMIN = -22, XSPAN = 47, HK = 0.3;           // 복도는 지도에서 짧게(30%) 표시
+const zf = z => z <= 16 ? z : 16 + (z - 16) * HK, zfInv = v => v <= 16 ? v : 16 + (v - 16) / HK, ZM = zf(ZMAX);
+const MAP_H = Math.round(MAP_W * (ZM - ZMIN) / XSPAN);
+const mx = x => (x - XMIN) / XSPAN * MAP_W, mz = z => (zf(z) - ZMIN) / (ZM - ZMIN) * MAP_H;
 {
   const base = $('map-base'), me = $('map-me'); base.width = me.width = MAP_W; base.height = me.height = MAP_H;
   const g = base.getContext('2d');
@@ -839,12 +841,11 @@ const mx = x => (x - XMIN) / XSPAN * MAP_W, mz = z => (z - ZMIN) / (ZMAX - ZMIN)
   const rect = (x1, z1, x2, z2, col) => { g.fillStyle = col; g.fillRect(mx(x1), mz(z1), mx(x2) - mx(x1), mz(z2) - mz(z1)); };
   rect(-4, 10, 4, 16, '#3a3026'); rect(-2.5, 16, 2.5, TUN_END, '#46382a');
   rect(-10, -10, 10, 10, '#2f3037');
-  rect(-22, -10, -10, 0, '#7a2f2a'); rect(10, -14, 28, 0, '#1f6a68'); rect(-22, 0, -10, 10, '#3a3b40'); rect(10, 0, 22, 10, '#3a3b40');
+  rect(-22, -10, -10, 0, '#7a2f2a'); rect(10, -12, 25, 0, '#1f6a68'); rect(-22, 0, -10, 10, '#3a3b40'); rect(10, 0, 22, 10, '#3a3b40');
   g.save(); g.translate(mx(0), mz(0)); g.rotate(HUB_ROT); const ph = (PED * 2) / XSPAN * MAP_W; g.fillStyle = '#8a8c96'; g.fillRect(-ph / 2, -ph / 2, ph, ph); g.restore();
-  g.fillStyle = '#d7d3c8'; for (let i = 0; i < N; i++) g.fillRect(mx(-0.6), mz(PHOTO_Z0 - SP * i) - 1, mx(0.6) - mx(-0.6), 3);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 15px ${FONT}`; g.fillStyle = '#f1efe9';
-  for (const [k, x, z] of [['A', -16, -5], ['B', 19, -7], ['C', -16, 5], ['D', 16, 5]]) { g.fillText(`${k}`, mx(x), mz(z) - 9); g.font = `400 13px ${FONT}`; g.fillText(CONFIG.rooms[k].artist, mx(x), mz(z) + 9); g.font = `700 15px ${FONT}`; }
-  g.fillText('홀', mx(0), mz(8.4)); g.font = `400 12px ${FONT}`; g.fillText('기획의도', mx(0), mz(13)); g.fillText('복도', mx(0), mz(30)); g.fillText('입구', mx(0), mz(TUN_END - 1.8));
+  for (const [k, x, z] of [['A', -16, -5], ['B', 17.5, -6], ['C', -16, 5], ['D', 16, 5]]) { g.fillText(`${k}`, mx(x), mz(z) - 9); g.font = `400 13px ${FONT}`; g.fillText(CONFIG.rooms[k].artist, mx(x), mz(z) + 9); g.font = `700 15px ${FONT}`; }
+  g.fillText('홀', mx(0), mz(8.4)); g.font = `400 12px ${FONT}`; g.fillText('기획의도', mx(0), mz(13)); g.fillText('복도 (누르면 입구로)', mx(0), mz(33));
   const mg = me.getContext('2d');
   window.__drawMe = () => {
     mg.clearRect(0, 0, MAP_W, MAP_H);
@@ -855,9 +856,10 @@ const mx = x => (x - XMIN) / XSPAN * MAP_W, mz = z => (z - ZMIN) / (ZMAX - ZMIN)
   me.addEventListener('click', e => {
     if (!menuOpen) return; e.stopPropagation();
     const r = me.getBoundingClientRect();
-    const wx = ((e.clientX - r.left) / r.width) * XSPAN + XMIN, wz = ((e.clientY - r.top) / r.height) * (ZMAX - ZMIN) + ZMIN;
+    const wx = ((e.clientX - r.left) / r.width) * XSPAN + XMIN, wz = zfInv(((e.clientY - r.top) / r.height) * (ZM - ZMIN) + ZMIN);
+    if (wz > 16.3 && Math.abs(wx) < 6) { teleport({ x: 0, z: START_Z - 0.8, yaw: 0 }); closeMenu(true); return; }   // 복도를 누르면 복도 맨 앞(입구)으로
     let best = null;                                                    // 벽 위를 눌렀으면 가장 가까운 걸을 수 있는 자리로
-    for (let rad = 0; rad <= 2.4 && !best; rad += 0.3) for (let a = 0; a < 6.3 && !best; a += 0.5) { const x = wx + Math.cos(a) * rad, z = wz + Math.sin(a) * rad; if (!blocked(x, z) && x > -21.5 && x < 27.5 && z > -13.5 && z < TUN_END - 0.5) best = { x, z }; }
+    for (let rad = 0; rad <= 2.4 && !best; rad += 0.3) for (let a = 0; a < 6.3 && !best; a += 0.5) { const x = wx + Math.cos(a) * rad, z = wz + Math.sin(a) * rad; if (!blocked(x, z) && x > -21.5 && x < 24.5 && z > -11.5 && z < TUN_END - 0.5) best = { x, z }; }
     if (!best) return;
     teleport({ x: best.x, z: best.z, yaw: camera.rotation.y }); closeMenu(true);
   });
@@ -965,8 +967,8 @@ function loop() {
   if (raw < 0.5) { perfAcc += raw; perfN++; }
   if (perfAcc > 1.5) {                           // 1.5초 평균 프레임 시간으로 해상도 자동 조절
     const ms = perfAcc / perfN * 1000;
-    if (ms > 28 && pr > 0.55) { pr = Math.max(0.55, pr - 0.15); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); }
-    else if (ms < 15 && pr < PR_MAX) { pr = Math.min(PR_MAX, pr + 0.1); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); }
+    if (ms > 34 && pr > 0.8) { pr = Math.max(0.8, pr - 0.1); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); }
+    else if (ms < 20 && pr < PR_MAX) { pr = Math.min(PR_MAX, pr + 0.1); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); }
     perfAcc = 0; perfN = 0;
   }
   requestAnimationFrame(loop);
