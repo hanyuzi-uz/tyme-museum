@@ -31,12 +31,14 @@ addEventListener('resize', () => {
 const T = 0.3;                         // 벽 두께
 const ROOM_H = 5.5, HUB_H = 10, TUN_H = 4.5, DOOR_H = 3.6;
 const N = CONFIG.lobby.count;          // 동굴 사진 수
-const PHOTO_Z0 = 16 + 2.5 * N;         // 1번 사진 z
-const TUN_END = PHOTO_Z0 + 8.8;        // 터널 끝(시작 쪽)
-const START_WALL_Z = PHOTO_Z0 + 3.4;   // 시작 검은 벽
-const START_Z = PHOTO_Z0 + 7.8;        // 시작 위치 (벽 앞 4.4m)
+const SP = 3.6;                        // 사진 간격
+const VIEW_D = 2.9;                    // 사진 앞 관람 거리
+const PHOTO_Z0 = 16 + SP * N;          // 1번 사진 z
+const TUN_END = PHOTO_Z0 + 9.6;        // 터널 끝(시작 쪽)
+const START_WALL_Z = PHOTO_Z0 + 4.4;   // 시작 검은 벽
+const START_Z = PHOTO_Z0 + 9;          // 시작 위치 (벽 앞 4.6m)
 const CURTAIN_Z = 16.2;
-const standZ = k => PHOTO_Z0 + 1.9 - 2.5 * k;   // k번째 사진 앞 서는 자리 (k=N 이면 커튼 앞)
+const standZ = k => PHOTO_Z0 + VIEW_D - SP * k;   // k번째 사진 앞 서는 자리 (k=N 이면 커튼 앞)
 const EYE = 1.65;
 
 // ---------------------------------------------------------------- 유틸
@@ -83,6 +85,7 @@ function wall(x1, z1, x2, z2, h, y0, cA, cB) {
   }
 }
 
+const FONT = '"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';   // 모든 글씨 공통 글꼴
 function wrapLines(g, text, maxW) {
   const out = [];
   for (const para of String(text).split('\n')) {
@@ -104,7 +107,7 @@ function cardTexture(wm, hm, paras, o = {}) {
   g.textBaseline = 'top'; g.textAlign = o.align || 'center';
   const padX = o.padX ?? 40; let y = o.pad ?? 28; const maxW = c.width - padX * 2;
   for (const p of paras) {
-    g.font = `${p.weight || 400} ${p.size}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;
+    g.font = `${(p.weight || 400) >= 500 ? 700 : 400} ${p.size}px ${FONT}`;
     g.fillStyle = p.color || '#e8e6e1';
     for (const ln of wrapLines(g, p.text, maxW)) {
       g.fillText(ln, g.textAlign === 'center' ? c.width / 2 : padX, y); y += p.size * 1.38;
@@ -277,31 +280,30 @@ function registerPick(mesh, kind, data) {
 
 CONFIG.hall.panels.forEach((p, i) => {
   const [nx, nz] = FACES[p.face];
-  const D = CONFIG.hall.wallDist, W = CONFIG.hall.wallW, H = CONFIG.hall.wallH, S = CONFIG.hall.panelShift || 0;
-  const cx = nx * D + (-nz) * S, cz = nz * D + nx * S;   // 면 중심에서 시계 방향으로 S만큼 밀어 회오리 배치
-  // 검은 벽
-  if (nx === 0) { box(cx, H / 2, cz, W, H, T, std(BLACK, 1)); addCollider(cx - W / 2 - 0.1, cx + W / 2 + 0.1, cz - T / 2, cz + T / 2); }
-  else { box(cx, H / 2, cz, T, H, W, std(BLACK, 1)); addCollider(cx - T / 2, cx + T / 2, cz - W / 2 - 0.1, cz + W / 2 + 0.1); }
-  // 받침대 쪽(안쪽) 면에 사진·카드
-  const yaw = Math.atan2(-nx, -nz);
-  const off = T / 2 + 0.22;
-  const px = cx - nx * off, pz = cz - nz * off;
+  const D = CONFIG.hall.wallDist, W = CONFIG.hall.wallW, H = CONFIG.hall.wallH, PT = CONFIG.hall.wallT;
+  const cx = nx * D, cz = nz * D;
+  // 받침대 앞에 선 높은 검은 기둥(벽). 벽과 벽 사이는 열려 있어 모서리로 빛이 새어 나옴
+  if (nx === 0) { box(cx, H / 2, cz, W, H, PT, std(BLACK, 1)); addCollider(cx - W / 2 - 0.1, cx + W / 2 + 0.1, cz - PT / 2, cz + PT / 2); }
+  else { box(cx, H / 2, cz, PT, H, W, std(BLACK, 1)); addCollider(cx - PT / 2, cx + PT / 2, cz - W / 2 - 0.1, cz + W / 2 + 0.1); }
+  // 바깥(관람객 쪽) 면에 사진·카드
+  const yaw = Math.atan2(nx, nz);
+  const off = PT / 2 + 0.03;
+  const px = cx + nx * off, pz = cz + nz * off;
   const intent = intents[i + 1] || '기획의도 작성 예정';
-  const photo = basicPlane(4.6, 2.2, null, { color: 0x202024, transparent: true });
-  photo.position.set(px, 3.25, pz); photo.rotation.y = yaw; world.add(photo);
+  const photo = basicPlane(3.9, 2.4, null, { color: 0x202024, transparent: true });
+  photo.position.set(px, 3.7, pz); photo.rotation.y = yaw; world.add(photo);
   loadTex(p.photo, tex => {
     if (!tex) return;
     photo.material.map = tex; photo.material.color.set(0xffffff); photo.material.needsUpdate = true;
-    const r = tex.image.width / tex.image.height, maxW = 5.4, maxH = 2.2;
+    const r = tex.image.width / tex.image.height, maxW = 3.9, maxH = 2.4;
     let w = maxH * r, h = maxH; if (w > maxW) { w = maxW; h = maxW / r; }
-    photo.scale.set(w / 4.6, h / 2.2, 1);
-    photo.userData.modalImg = p.photo;
+    photo.scale.set(w / 3.9, h / 2.4, 1);
   });
   registerPick(photo, 'hall', { img: p.photo, title: p.name, text: intent });
-  const cardW = 4.6, cardH = 1.25;
+  const cardW = 3.9, cardH = 1.5;
   const card = basicPlane(cardW, cardH, cardTexture(cardW, cardH, [
-    { text: p.name, size: 46, gap: 8, weight: 600 }, { text: intent, size: 30, color: '#bdb9ae' }], { bg: '#121216', border: '#3a3a40', ppm: 260 }));
-  card.position.set(px, 1.55, pz); card.rotation.y = yaw; world.add(card);
+    { text: p.name, size: 56, gap: 10, weight: 700 }, { text: intent, size: 36, color: '#d6d2c8' }], { bg: '#121216', border: '#3a3a40', ppm: 260 }));
+  card.position.set(px, 1.45, pz); card.rotation.y = yaw; world.add(card);
   registerPick(card, 'hall', { img: p.photo, title: p.name, text: intent });
   // 받침대 위 자리표시(무지개 순서 상자) — 3D 모델이 들어오면 대체
   const tx = -nz, tz = nx;   // 면의 접선 방향
@@ -317,6 +319,23 @@ CONFIG.hall.panels.forEach((p, i) => {
   const tag = basicPlane(1.4, 0.3, cardTexture(1.4, 0.3, [{ text: p.name, size: 40, color: '#cfccc4' }], { bg: '#2a2b31', ppm: 200, pad: 6 }));
   tag.rotation.x = -Math.PI / 2; tag.position.set(0, PED_H + 0.055, 1.7); tagG.add(tag);
 });
+// 모서리 틈: 벽 뒤(받침대 쪽)에서 새어 나오는 간접조명
+{
+  const hh = CONFIG.hall;
+  const cvs = document.createElement('canvas'); cvs.width = 64; cvs.height = 256; const g = cvs.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(255,236,205,0)'); gr.addColorStop(0.12, 'rgba(255,236,205,.55)'); gr.addColorStop(0.5, 'rgba(255,230,195,.9)'); gr.addColorStop(0.88, 'rgba(255,236,205,.55)'); gr.addColorStop(1, 'rgba(255,236,205,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
+  const glowMap = new THREE.CanvasTexture(cvs);
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    // 빛 번짐 띠: 틈 안쪽에서 대각선 방향으로 바라보는 세로 평면 두 장(십자) — 어느 방향에서 봐도 보이게
+    for (const rot of [Math.PI / 4, -Math.PI / 4]) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, hh.wallH - 0.3), new THREE.MeshBasicMaterial({ map: glowMap, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      m.position.set(sx * (hh.wallDist - 0.1), (hh.wallH - 0.3) / 2 + 0.1, sz * (hh.wallDist - 0.1)); m.rotation.y = rot; world.add(m);
+    }
+    point(sx * (hh.wallDist - 0.6), 1.8, sz * (hh.wallDist - 0.6), 0xffe2b8, 55, 11);   // 바닥으로 번지는 빛
+    spot(sx * 2.6, 2.4, sz * 2.6, sx * 7.5, 0, sz * 7.5, 0xffe6c0, 120, Math.PI / 6, 0.9);   // 틈을 지나 바깥 바닥으로 퍼지는 빛
+  }
+}
 // 3D 작품(.glb)
 {
   const gl = new GLTFLoader();
@@ -331,14 +350,15 @@ CONFIG.hall.panels.forEach((p, i) => {
   }
 }
 // 문 위 표지판 + 문턱 빛
-function sign(text, color, x, y, z, yaw) {
-  const p = basicPlane(3.2, 0.8, cardTexture(3.2, 0.8, [{ text, size: 96, color, weight: 300 }], { bg: 'rgba(0,0,0,0)', ppm: 200, pad: 14 }), { transparent: true });
+function sign(room, color, x, y, z, yaw) {
+  const rc = CONFIG.rooms[room];
+  const p = basicPlane(3.6, 1.1, cardTexture(3.6, 1.1, [{ text: rc.label, size: 62, color, weight: 700, gap: 4 }, { text: rc.artist, size: 50, color: '#e4e1d8' }], { bg: 'rgba(0,0,0,0)', ppm: 200, pad: 10 }), { transparent: true });
   p.position.set(x, y, z); p.rotation.y = yaw; world.add(p);
 }
-sign(CONFIG.rooms.A.label, '#e0584d', -9.78, 5.4, -5, Math.PI / 2);
-sign(CONFIG.rooms.C.label, '#9a9ca4', -9.78, 5.4, 5, Math.PI / 2);
-sign(CONFIG.rooms.B.label, '#3fb8b0', 9.78, 5.4, -5, -Math.PI / 2);
-sign(CONFIG.rooms.D.label, '#9a9ca4', 9.78, 5.4, 5, -Math.PI / 2);
+sign('A', '#e0584d', -9.78, 5.2, -5, Math.PI / 2);
+sign('C', '#b4b6be', -9.78, 5.2, 5, Math.PI / 2);
+sign('B', '#3fb8b0', 9.78, 5.2, -5, -Math.PI / 2);
+sign('D', '#b4b6be', 9.78, 5.2, 5, -Math.PI / 2);
 
 // ---------------------------------------------------------------- 전시실 작품(영상/이미지)
 const videos = [];
@@ -371,22 +391,45 @@ for (const [k, r] of Object.entries(RB)) {
 
 // ---------------------------------------------------------------- 동굴: 시작 벽 · 사진 · 커튼
 const startWall = new THREE.Group(); world.add(startWall);
+const startMats = [];
+// 키캡 그리기 (캔버스)
+function drawKey(g, x, y, label, h) {
+  g.font = `700 ${Math.round(h * 0.46)}px ${FONT}`;
+  const w = Math.max(h, g.measureText(label).width + h * 0.62);
+  g.fillStyle = '#4a4b52'; g.beginPath(); g.roundRect(x, y + 5, w, h, 10); g.fill();            // 아래 두께
+  g.fillStyle = '#2a2b31'; g.beginPath(); g.roundRect(x, y, w, h - 4, 10); g.fill();
+  g.strokeStyle = '#8d8e98'; g.lineWidth = 2.5; g.beginPath(); g.roundRect(x + 1, y + 1, w - 2, h - 6, 10); g.stroke();
+  g.fillStyle = '#f1efe9'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, x + w / 2, y + (h - 4) / 2 + 1);
+  return w;
+}
+function startTexture(wm, hm) {
+  const ppm = 240, c = document.createElement('canvas'); c.width = Math.round(wm * ppm); c.height = Math.round(hm * ppm);
+  const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+  g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = '#f1efe9';
+  g.font = `700 92px ${FONT}`; g.fillText(CONFIG.title, c.width / 2, 36);
+  g.font = `400 34px ${FONT}`; g.fillStyle = '#9a978f'; g.fillText(CONFIG.subtitle, c.width / 2, 150);
+  g.font = `700 42px ${FONT}`; g.fillStyle = '#f1efe9'; g.fillText('조작 방법', c.width / 2, 230);
+  let y = 292; const rowH = 62, keyH = 52;
+  for (const r of CONFIG.controls) {
+    let x = 70;
+    for (const k of r.keys) { x += drawKey(g, x, y, k, keyH) + 12; }
+    g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = `400 34px ${FONT}`; g.fillStyle = '#e4e1d8';
+    g.fillText(r.text, 470, y + keyH / 2); g.textAlign = 'center'; g.textBaseline = 'top';
+    y += rowH;
+  }
+  g.font = `700 32px ${FONT}`; g.fillStyle = '#8d8b84'; g.fillText('— 클릭하면 시작합니다 —', c.width / 2, y + 14);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAXANISO; return t;
+}
 {
-  const b = new THREE.Mesh(new THREE.BoxGeometry(5, TUN_H, T), std(0x000000, 1)); b.position.set(0, TUN_H / 2, START_WALL_Z); startWall.add(b);
-  const paras = [
-    { text: CONFIG.title, size: 80, gap: 8, weight: 300 },
-    { text: CONFIG.subtitle, size: 34, color: '#8d8b84', gap: 34 },
-    { text: '조작 방법', size: 40, color: '#e8e6e1', gap: 12, weight: 600 },
-    ...CONFIG.controls.map(t => ({ text: t, size: 30, color: '#cfccc4', gap: 2 })),
-    { text: '— 클릭하면 시작합니다 —', size: 30, color: '#8d8b84' },
-  ];
-  const p = basicPlane(4.6, 4.0, cardTexture(4.6, 4.0, paras, { bg: '#000', ppm: 240, pad: 30 }));
+  const bm = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, transparent: true }); startMats.push(bm);
+  const b = new THREE.Mesh(new THREE.BoxGeometry(5, TUN_H, T), bm); b.position.set(0, TUN_H / 2, START_WALL_Z); startWall.add(b);
+  const p = basicPlane(4.6, 4.0, startTexture(4.6, 4.0), { transparent: true }); startMats.push(p.material);
   p.position.set(0, 2.3, START_WALL_Z + T / 2 + 0.01); startWall.add(p);
 }
 
 const cavePhotos = [];
 for (let i = 0; i < N; i++) {
-  const z = PHOTO_Z0 - 2.5 * i;
+  const z = PHOTO_Z0 - SP * i;
   const ph = basicPlane(2.53, 1.9, null, { color: 0x222226, transparent: true });
   ph.position.set(0, 2.15, z); world.add(ph);
   const cap = captions[i + 1] || '활동 설명 준비 중';
@@ -400,7 +443,6 @@ for (let i = 0; i < N; i++) {
     ph.material.map = tex; ph.material.color.set(0xffffff); ph.material.needsUpdate = true;
     const r = tex.image.width / tex.image.height; ph.scale.set(1.9 * r / 2.53, 1, 1);
   });
-  registerPick(card, 'card', { img: imgPath, title: `${i + 1} / ${N}`, text: captions[i + 1] || '활동 설명 준비 중' });
   cavePhotos.push({ ph, card, z });
 }
 
@@ -421,20 +463,20 @@ const curtainPanels = [];
   const rod = new THREE.Mesh(new THREE.BoxGeometry(5, 0.12, 0.3), std(0x111113)); rod.position.set(0, TUN_H - 0.08, CURTAIN_Z); curtain.add(rod);
 }
 
-// ---------------------------------------------------------------- 먼지 입자 (동굴 + 홀)
-function dust(count, x0, x1, y0, y1, z0, z1, size, opacity, color) {
+// ---------------------------------------------------------------- 안개 (크고 부드러운 연기 덩어리가 천천히 떠다님)
+function haze(count, x0, x1, y0, y1, z0, z1, size, opacity, color) {
   const pos = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) { pos[i * 3] = x0 + Math.random() * (x1 - x0); pos[i * 3 + 1] = y0 + Math.random() * (y1 - y0); pos[i * 3 + 2] = z0 + Math.random() * (z1 - z0); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const sc = document.createElement('canvas'); sc.width = sc.height = 64; const sg = sc.getContext('2d');
-  const gr = sg.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-  sg.fillStyle = gr; sg.fillRect(0, 0, 64, 64);
-  const p = new THREE.Points(g, new THREE.PointsMaterial({ size: size * 2.2, map: new THREE.CanvasTexture(sc), color, transparent: true, opacity, depthWrite: false }));
+  const sc = document.createElement('canvas'); sc.width = sc.height = 128; const sg = sc.getContext('2d');
+  const gr = sg.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(0.5, 'rgba(255,255,255,.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  sg.fillStyle = gr; sg.fillRect(0, 0, 128, 128);
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ size, map: new THREE.CanvasTexture(sc), color, transparent: true, opacity, depthWrite: false }));
   p.userData.box = [x0, x1, y0, y1, z0, z1]; scene.add(p); return p;
 }
 const dusts = [
-  dust(450, -2.3, 2.3, 0.2, 4.2, 16.5, TUN_END - 0.5, 0.045, 0.55, 0xcbb89a),
-  dust(260, -6, 6, 0.5, 9, -6, 6, 0.05, 0.4, 0xdfe4f0),
+  haze(60, -2.3, 2.3, 0.3, 3.6, 16.5, TUN_END - 0.5, 3.2, 0.10, 0xd2bf9f),
+  haze(40, -8, 8, 0.5, 6, -8, 8, 5.0, 0.06, 0xc8d0e0),
 ];
 
 // ---------------------------------------------------------------- 소리 (웹에서 합성)
@@ -489,9 +531,8 @@ function moveTo(z, dur, cb) {
   }, () => { camera.position.y = EYE; camera.fov = 70; camera.updateProjectionMatrix(); cb && cb(); });
 }
 function openStartWall() {
-  swishSound(1.2, 200, 900, 0.35);
-  const y0 = startWall.position.y;
-  tween(1.4, p => { startWall.position.y = y0 + (TUN_H + 0.2) * ease(p); }, () => {
+  swishSound(1.0, 200, 700, 0.25);
+  tween(1.0, p => { for (const m of startMats) m.opacity = 1 - ease(p); }, () => {
     world.remove(startWall);
     moveTo(standZ(0), 1.9, () => { mode = 'cave'; caveK = 0; updateStatus(); });
   });
@@ -521,7 +562,16 @@ const keys = {};
 addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code === 'KeyM') toggleSound();
+  if (e.code === 'Escape' && menuOpen) { closeMenu(false); $('overlay').style.display = 'flex'; return; }
   if (!controls.isLocked) return;
+  if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat) {
+    e.preventDefault();
+    if (modalOpen) return closeModal();
+    if (mode === 'wall' || mode === 'cave' || mode === 'curtain') advance();
+    return;
+  }
+  if (e.code === 'KeyI' && !e.repeat && !modalOpen && mode !== 'idle') { goIntent(); return;
+  }
   if ((e.code === 'KeyW' || e.code === 'ArrowUp') && !e.repeat && !modalOpen && (mode === 'wall' || mode === 'cave' || mode === 'curtain')) advance();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -547,15 +597,15 @@ document.addEventListener('click', () => {
   if (busy()) return;
   const h = pick(); const kind = h && h.object.userData.kind;
   if (mode === 'wall' || mode === 'curtain') return advance();
-  if (kind === 'card' || kind === 'hall' || kind === 'work') return openModal(modalData[h.object.userData.pid]);
+  if (kind === 'hall' || kind === 'work') return openModal(modalData[h.object.userData.pid]);
   if (mode === 'cave') return advance();
 });
 $('modal').addEventListener('click', closeModal);
 
 function setStatus(t) { $('status').textContent = t; }
 function updateStatus() {
-  const t = { wall: '클릭하면 시작합니다', cave: '사진을 클릭(또는 W)하면 앞으로 이동 · 아래 카드를 클릭하면 확대',
-    curtain: '커튼을 클릭하면 열립니다', free: 'W A S D 이동 · Shift 달리기 · 작품·카드 클릭 시 확대 · M 소리 · ESC 일시정지' }[mode] || '';
+  const t = { wall: '클릭하면 시작합니다', cave: '클릭 · W · Enter · Space : 다음 사진 · I : 기획의도 바로가기',
+    curtain: '커튼을 클릭하면 열립니다', free: 'W A S D 이동 · Shift 달리기 · 우클릭 : 홈/전시실 이동 · 클릭 : 확대 · M 소리 · ESC 일시정지' }[mode] || '';
   setStatus(t);
 }
 let hintTick = 0;
@@ -564,8 +614,7 @@ function updateHint(dt) {
   let txt = '';
   if (!busy() && !modalOpen && controls.isLocked) {
     const h = pick(); const k = h && h.object.userData.kind;
-    if (k === 'card') txt = '클릭: 사진 확대';
-    else if (k === 'hall' || k === 'work') txt = '클릭: 확대';
+    if (k === 'hall' || k === 'work') txt = '클릭: 확대';
     else if (k === 'curtain') txt = '클릭: 커튼 열기';
   }
   $('hint').textContent = txt; $('hint').style.opacity = txt ? 1 : 0;
@@ -573,20 +622,55 @@ function updateHint(dt) {
 
 // 입장 화면
 $('ov-title').textContent = CONFIG.title; $('ov-sub').textContent = CONFIG.subtitle;
-$('ov-controls').innerHTML = CONFIG.controls.map(t => `<li>${t}</li>`).join('');
+$('ov-controls').innerHTML = CONFIG.controls.map(r => `<li><span class="keys">${r.keys.map(k => `<kbd>${k}</kbd>`).join('')}</span><span class="kt">${r.text}</span></li>`).join('');
 let started = false;
 $('enter').addEventListener('click', () => { initAudio(); if (actx && actx.state === 'suspended') actx.resume(); controls.lock(); });
 controls.addEventListener('lock', () => {
-  $('overlay').style.display = 'none'; $('cross').style.display = 'block'; $('status').style.display = 'block';
+  $('overlay').style.display = 'none'; $('cross').style.display = 'block'; $('status').style.display = 'block'; $('go-intent').style.display = 'block';
   if (!started) { started = true; mode = 'wall'; camera.position.set(0, EYE, START_Z); camera.rotation.set(0, 0, 0); }
   updateStatus();
 });
 controls.addEventListener('unlock', () => {
+  if (menuOpen) return;
   if (modalOpen) closeModal();
   $('cross').style.display = 'none'; $('status').style.display = 'none'; $('hint').style.opacity = 0;
   $('enter').textContent = '계속하기'; $('ov-note').textContent = 'ESC로 일시정지되었습니다';
   $('overlay').style.display = 'flex';
 });
+
+// ---------------------------------------------------------------- 우클릭 메뉴 (홈 / 전시실 바로가기)
+const SPOTS = {
+  home: { x: 0, z: 7.6, yaw: 0, label: '홈 (중앙 홀)' },
+  A: { x: -11.4, z: -5, yaw: Math.PI / 2 },  B: { x: 11.4, z: -5, yaw: -Math.PI / 2 },
+  C: { x: -11.4, z: 5, yaw: Math.PI / 2 },   D: { x: 11.4, z: 5, yaw: -Math.PI / 2 },
+};
+let menuOpen = false;
+function skipIntro() {          // 시작 벽·커튼을 즉시 치우고 자유 이동 상태로
+  if (startWall.parent) world.remove(startWall);
+  for (const m of curtainPanels) { m.scale.x = 0.12; const i = wallMeshes.indexOf(m); if (i >= 0) wallMeshes.splice(i, 1); const j = pickables.indexOf(m); if (j >= 0) pickables.splice(j, 1); }
+  anims.length = 0; camera.fov = 70; camera.updateProjectionMatrix(); mode = 'free'; updateStatus();
+}
+function teleport(sp) { skipIntro(); camera.position.set(sp.x, EYE, sp.z); camera.rotation.set(0, sp.yaw, 0); vel.set(0, 0, 0); stepSound(); }
+function goIntent() { if (modalOpen) closeModal(); teleport({ x: 0, z: 15.2, yaw: 0 }); if (menuOpen || !controls.isLocked) { closeMenu(false); if (started) controls.lock(); } }
+$('go-intent').addEventListener('click', e => { e.stopPropagation(); goIntent(); });
+{
+  const items = [['intent', '기획의도 보러가기'], ['home', SPOTS.home.label], ...['A', 'B', 'C', 'D'].map(k => [k, `방 ${k} · ${CONFIG.rooms[k].artist}`])];
+  $('ctx-list').innerHTML = items.map(([k, t]) => `<button data-k="${k}">${t}</button>`).join('');
+  $('ctx-list').addEventListener('click', e => {
+    const k = e.target.dataset && e.target.dataset.k; if (!k) return;
+    if (k === 'intent') { closeMenu(true); return goIntent(); }
+    teleport(SPOTS[k]); closeMenu(true);
+  });
+}
+function closeMenu(relock) { menuOpen = false; $('ctx').classList.remove('on'); if (relock) controls.lock(); }
+addEventListener('contextmenu', e => {
+  e.preventDefault();
+  if (mode === 'idle') return;
+  if (menuOpen) return closeMenu(true);
+  if (!controls.isLocked || modalOpen) return;
+  menuOpen = true; controls.unlock(); $('ctx').classList.add('on');
+});
+$('ctx').addEventListener('click', e => { if (e.target.id === 'ctx') closeMenu(true); });
 
 // ---------------------------------------------------------------- 자유 이동 (커튼이 열린 뒤)
 const vel = new THREE.Vector3(); const R = 0.35;
@@ -599,7 +683,7 @@ function moveFree(dt) {
   const right = new THREE.Vector3().crossVectors(fwd, camera.up).normalize();
   const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
   const s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
-  const speed = keys.ShiftLeft || keys.ShiftRight ? 5.4 : 3.1;
+  const speed = keys.ShiftLeft || keys.ShiftRight ? 6.0 : 3.5;
   const target = new THREE.Vector3().addScaledVector(fwd, f).addScaledVector(right, s);
   if (target.lengthSq() > 0) target.normalize().multiplyScalar(speed);
   vel.lerp(target, 1 - Math.exp(-10 * dt));
@@ -633,8 +717,9 @@ function step(dt) {
   for (const d of dusts) {
     const a = d.geometry.attributes.position, [x0, x1, y0, y1, z0, z1] = d.userData.box;
     for (let i = 0; i < a.count; i++) {
-      let y = a.getY(i) + dt * 0.04; if (y > y1) y = y0; a.setY(i, y);
+      let y = a.getY(i) + dt * 0.03; if (y > y1) y = y0; a.setY(i, y);
       let x = a.getX(i) + Math.sin(performance.now() * 0.0002 + i) * dt * 0.03; x = Math.min(x1, Math.max(x0, x)); a.setX(i, x);
+      let z = a.getZ(i) + Math.cos(performance.now() * 0.00015 + i * 1.7) * dt * 0.05; z = Math.min(z1, Math.max(z0, z)); a.setZ(i, z);
     }
     a.needsUpdate = true;
   }

@@ -24,10 +24,10 @@ export const CONFIG = {
 
   // ---- 중앙 홀 ---------------------------------------------------------
   hall: {
-    wallDist: 5.6,   // [구조] 받침대 중심에서 검은 벽까지 거리(m)
-    wallW: 6,        // [구조] 검은 벽 폭(m)
-    panelShift: 2.2, // [구조] 벽을 옆으로 밀어 회오리(풍차) 모양으로 배치 (0이면 면 정중앙)
-    wallH: 4.5,      // [구조] 검은 벽 높이(m)
+    wallDist: 3.8,   // [구조] 받침대 중심에서 검은 기둥 벽까지 거리(m)
+    wallW: 4.6,      // [구조] 검은 벽 폭(m) — 벽끝~이웃 벽 사이가 빛이 새는 틈
+    wallT: 0.5,      // [구조] 벽 두께(m)
+    wallH: 6,        // [구조] 검은 벽 높이(m) — 높은 기둥처럼
     // 받침대 4면 = 4명. 면: N(북) E(동) S(남) W(서)
     panels: [
       { face: 'N', name: '권은영', photo: 'assets/hall-photos/1.jpg' },
@@ -46,10 +46,10 @@ export const CONFIG = {
   // works: 영상/이미지 파일 (비어 있으면 회색 자리표시가 나옵니다)
   // 예) works: [{ src: 'assets/rooms/A/작품1.mp4', title: '작품 제목' }]
   rooms: {
-    A: { label: 'ROOM A', artist: '작가 A', ratio: [16, 9], accent: 0xe0584d, light: 0xff6a5a, lightI: 110, works: [] },
-    B: { label: 'ROOM B', artist: '작가 B', ratio: [4, 3],  accent: 0x3fb8b0, light: 0x4fd1c5, lightI: 110, works: [] },
-    C: { label: 'ROOM C', artist: '작가 C', ratio: [16, 9], accent: 0x9a9ca4, light: 0xffffff, lightI: 60,  works: [] },
-    D: { label: 'ROOM D', artist: '작가 D', ratio: [16, 9], accent: 0x9a9ca4, light: 0xffffff, lightI: 60,  works: [] },
+    A: { label: 'ROOM A', artist: '권은영', ratio: [16, 9], accent: 0xe0584d, light: 0xff6a5a, lightI: 110, works: [] },
+    B: { label: 'ROOM B', artist: '한유지', ratio: [4, 3],  accent: 0x3fb8b0, light: 0x4fd1c5, lightI: 110, works: [] },
+    C: { label: 'ROOM C', artist: '박민호', ratio: [16, 9], accent: 0x9a9ca4, light: 0xffffff, lightI: 60,  works: [] },
+    D: { label: 'ROOM D', artist: '장태원', ratio: [16, 9], accent: 0x9a9ca4, light: 0xffffff, lightI: 60,  works: [] },
   },
 
   // ---- 소리 -------------------------------------------------------------
@@ -58,10 +58,14 @@ export const CONFIG = {
 
   // ---- 조작 안내(시작 벽/입장 화면) -----------------------------------
   controls: [
-    '마우스 : 시점 회전',
-    '동굴 : 사진 클릭 (또는 W) → 앞으로 이동 · 아래 카드 클릭 → 확대',
-    '커튼 클릭 → 열림,  이후  W A S D 이동 · Shift 달리기',
-    '작품·카드 클릭 → 확대 / 닫기: 클릭',
-    'ESC : 일시정지 · M : 소리 켜기/끄기',
+    { keys: ['마우스'],               text: '시점 돌리기' },
+    { keys: ['클릭'],                 text: '다음 사진 · 커튼 열기 · 작품 확대' },
+    { keys: ['W', 'A', 'S', 'D'],     text: '걷기 (동굴에서는 W = 다음 사진)' },
+    { keys: ['Shift'],                text: '달리기' },
+    { keys: ['Enter', 'Space'],       text: '다음으로 (동굴 · 커튼)' },
+    { keys: ['I'],                    text: '기획의도 바로 보러가기' },
+    { keys: ['우클릭'],               text: '홈 · 전시실 바로가기' },
+    { keys: ['M'],                    text: '소리 켜기 / 끄기' },
+    { keys: ['Esc'],                  text: '일시정지' },
   ],
 };

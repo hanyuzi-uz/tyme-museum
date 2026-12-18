@@ -1,5 +1,5 @@
 html, body { margin: 0; height: 100%; background: #050506; color: #e8e6e1; overflow: hidden;
-  font-family: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+  font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
 canvas#c { display: block; width: 100vw; height: 100vh; }
 
 #cross { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%;
@@ -11,11 +11,14 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 
 #overlay { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center;
   background: rgba(5,5,6,.92); text-align: center; gap: 14px; }
-#overlay h1 { margin: 0; font-weight: 300; letter-spacing: .32em; font-size: 30px; }
-#overlay p { margin: 0; color: #9a9890; font-size: 14px; }
-#overlay ul { list-style: none; padding: 0; margin: 10px 0 6px; color: #cfccc4; font-size: 14px; line-height: 2; }
+#overlay h1 { margin: 0; font-weight: 700; letter-spacing: .12em; font-size: 34px; }
+#overlay p { margin: 0; color: #a9a69d; font-size: 15px; }
+#overlay ul { list-style: none; padding: 0; margin: 14px 0 10px; color: #e4e1d8; font-size: 16px; display: grid; gap: 10px; }
+#overlay li { display: grid; grid-template-columns: 230px 1fr; align-items: center; text-align: left; column-gap: 20px; }
+#overlay .keys { display: flex; gap: 6px; justify-content: flex-end; }
+kbd { display: inline-block; min-width: 18px; padding: 6px 11px; background: #2a2b31; color: #f1efe9; border: 1px solid #8d8e98; border-bottom-width: 4px; border-radius: 7px; font: 700 14px/1 inherit; font-family: inherit; text-align: center; }
 #overlay .small, .small { font-size: 12px; color: #77756f; }
-#enter { padding: 12px 44px; background: none; color: #e8e6e1; border: 1px solid #b9b5aa; letter-spacing: .25em; font-size: 15px; cursor: pointer; font-family: inherit; }
+#enter { padding: 12px 44px; background: none; color: #e8e6e1; border: 1px solid #b9b5aa; letter-spacing: .2em; font-size: 16px; font-weight: 700; cursor: pointer; font-family: inherit; }
 #enter:hover { background: #e8e6e1; color: #050506; }
 
 #mobile { position: fixed; inset: 0; z-index: 30; display: none; flex-direction: column; align-items: center; justify-content: center;
@@ -29,5 +32,17 @@ body.is-mobile #overlay { display: none; }
 #modal.on { display: flex; }
 #modal-box { max-width: 88vw; max-height: 92vh; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
 #modal-img { max-width: 86vw; max-height: 70vh; box-shadow: 0 0 40px rgba(0,0,0,.8); }
-#modal-title { font-size: 18px; letter-spacing: .06em; }
-#modal-text { font-size: 15px; color: #cfccc4; line-height: 1.8; max-width: 760px; white-space: pre-wrap; }
+#modal-title { font-size: 20px; font-weight: 700; letter-spacing: .04em; }
+#modal-text { font-size: 17px; color: #cfccc4; line-height: 1.8; max-width: 760px; white-space: pre-wrap; }
+
+#ctx { position: fixed; inset: 0; z-index: 22; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.55); }
+#ctx.on { display: flex; }
+#ctx-box { min-width: 280px; padding: 22px 26px; background: #0e0e11; border: 1px solid #44444a; display: flex; flex-direction: column; gap: 10px; text-align: center; }
+#ctx-title { font-size: 17px; font-weight: 700; margin-bottom: 4px; }
+#ctx-list { display: grid; gap: 8px; }
+#ctx-list button { padding: 12px 18px; background: #1a1b20; color: #e8e6e1; border: 1px solid #4a4b52; font-size: 16px; font-family: inherit; cursor: pointer; }
+#ctx-list button:hover { background: #e8e6e1; color: #050506; }
+
+#go-intent { position: fixed; left: 18px; top: 16px; z-index: 21; display: none; padding: 10px 16px; background: rgba(14,14,17,.8); color: #e8e6e1; border: 1px solid #5a5b63; font: 700 14px inherit; font-family: inherit; cursor: pointer; }
+#go-intent span { margin-left: 8px; padding: 2px 7px; border: 1px solid #8d8e98; border-bottom-width: 3px; border-radius: 5px; font-size: 12px; }
+#go-intent:hover { background: #e8e6e1; color: #050506; }
