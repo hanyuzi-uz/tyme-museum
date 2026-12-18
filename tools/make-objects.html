@@ -63,17 +63,12 @@ function danmuji() {
   }
   return g;
 }
-// 전시 팜플렛: 연두색 종이에 제목을 직접 그림
+// 전시 팜플렛: 실제 표지 사진(보정본)을 그대로 입힘
+const pamImg = await new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = j; i.src = '../한유지 물건/팜플렛_표지.jpg'; });
 function pamphlet() {
-  const w = 0.105, d = 0.19, t = 0.003, cv = document.createElement('canvas'); cv.width = 420; cv.height = 760; const g = cv.getContext('2d');
-  g.fillStyle = '#a8e69a'; g.fillRect(0, 0, 420, 760);
-  g.fillStyle = '#10110f'; g.textAlign = 'left'; g.textBaseline = 'top';
-  g.font = `700 86px ${FONT}`; ['보편', '타당', '한', '당신'].forEach((l, i) => g.fillText(l, 36, 34 + i * 96));
-  g.font = `400 44px ${FONT}`; g.fillText('You,', 250, 330); g.fillText('As You', 250, 380); g.fillText('Are', 250, 430);
-  g.font = `400 30px ${FONT}`; g.fillText('Sim', 36, 600); g.fillText('Lee', 36, 636); g.fillText('Da eun', 36, 672);
-  g.strokeStyle = '#10110f'; g.lineWidth = 3; g.strokeRect(14, 14, 392, 732);
-  const paper = std({ color: 0xa8e69a, roughness: 0.9 });
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, t, d), [paper, paper, std({ map: tex(cv), roughness: 0.8, emissive: 0x303030 }), paper, paper, paper]); m.position.y = t / 2;
+  const w = 0.105, d = w * pamImg.height / pamImg.width, t = 0.002, cv = document.createElement('canvas'); cv.width = pamImg.width; cv.height = pamImg.height; cv.getContext('2d').drawImage(pamImg, 0, 0);
+  const paper = std({ color: 0xb4e3a8, roughness: 0.9 });
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, t, d), [paper, paper, std({ map: tex(cv), roughness: 0.85, emissive: 0x202020 }), paper, paper, paper]); m.position.y = t / 2;
   const grp = new THREE.Group(); grp.name = '보편타당한당신_팜플렛'; grp.add(m); return grp;
 }
 // 원통형 휴지: 하늘색 종이 라벨 (고용노동부 · 서울과기대 · Smile Day · 노란 스마일 · 위생용품 화장지 60매)
@@ -111,24 +106,24 @@ function notebook() {
   const g = new THREE.Group(); g.name = '수첩';
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, t, d), [navy, navy, top, navy, navy, navy]); m.position.y = t / 2; g.add(m);
   const puff = new THREE.Mesh(new THREE.BoxGeometry(w - 0.01, 0.006, d - 0.01), top); puff.position.y = t + 0.002; g.add(puff);
-  const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.004, 24), std({ color: 0xf2efe6, roughness: 0.5 })); btn.position.set(0.045, t + 0.007, 0.02); g.add(btn);
-  const band = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.002, d), std({ color: 0xf2efe6, roughness: 0.6 })); band.position.set(0.0, t + 0.0055, 0); g.add(band);
   return g;
 }
-// 줄무늬 울장갑: 사진에서 따낸 윤곽을 도톰하게 밀어내고, 갈색·크림 줄무늬 뜨개 무늬와 골지 소매를 입힘
+// 울장갑: 사진 속 실제 장갑 윤곽·무늬를 얇게(1.2cm) 밀어낸 모양 + 털실 질감(범프)
 function gloveMesh() {
   const W = gloveJ.w, H = gloveJ.h, sh = new THREE.Shape();
   gloveJ.pts.forEach(([x, y], i) => { const X = (x - W / 2) * S, Y = (H / 2 - y) * S; i ? sh.lineTo(X, Y) : sh.moveTo(X, Y); });
-  const D = 0.03, geo = new THREE.ExtrudeGeometry(sh, { depth: D, bevelEnabled: true, bevelThickness: 0.009, bevelSize: 0.008, bevelOffset: -0.004, bevelSegments: 5, curveSegments: 6 });
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.0045, bevelSize: 0.004, bevelOffset: -0.002, bevelSegments: 4, curveSegments: 6 });
   const pos = geo.attributes.position, uv = geo.attributes.uv;
   for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / (W * S) + 0.5, pos.getY(i) / (H * S) + 0.5);
-  const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * H / W); const q = c.getContext('2d');
-  const stripe = 22; for (let y = 0; y < c.height; y += stripe) { q.fillStyle = (y / stripe) % 2 ? '#e8dcc2' : '#6a4426'; q.fillRect(0, y, 512, stripe); }
-  q.globalAlpha = 0.22; q.strokeStyle = '#2b1a0c'; q.lineWidth = 2; for (let x = 0; x < 512; x += 7) { q.beginPath(); q.moveTo(x, 0); q.lineTo(x, c.height); q.stroke(); }
-  q.globalAlpha = 1; const cy = c.height * 0.8; q.fillStyle = '#4a2f18'; q.fillRect(0, cy, 512, c.height - cy);
-  q.strokeStyle = '#2a1809'; q.lineWidth = 3; for (let x = 0; x < 512; x += 9) { q.beginPath(); q.moveTo(x, cy); q.lineTo(x, c.height); q.stroke(); }
-  const mat = std({ map: tex(c), roughness: 1 });
-  const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.y = 0.0;
+  const sc = 2, c = document.createElement('canvas'); c.width = W * sc; c.height = H * sc; const q = c.getContext('2d');
+  q.fillStyle = '#8a6a48'; q.fillRect(0, 0, c.width, c.height); q.drawImage(glove, 0, 0, c.width, c.height);
+  // 털실 범프: 세로 뜨개 코 + 잔털 노이즈
+  const bc = document.createElement('canvas'); bc.width = c.width; bc.height = c.height; const b = bc.getContext('2d'); b.fillStyle = '#808080'; b.fillRect(0, 0, bc.width, bc.height);
+  for (let x = 0; x < bc.width; x += 6) for (let y = 0; y < bc.height; y += 7) { const v = 120 + Math.random() * 90; b.fillStyle = `rgb(${v},${v},${v})`; b.beginPath(); b.ellipse(x + 3 + (Math.floor(y / 7) % 2) * 3, y + 3.5, 2.6, 3.8, 0, 0, 6.3); b.fill(); }
+  const bump = tex(bc); bump.colorSpace = THREE.NoColorSpace;
+  const mat = std({ map: tex(c), bumpMap: bump, bumpScale: 2.2, roughness: 1 });
+  const side = std({ color: 0x7a5a3a, roughness: 1, bumpMap: bump, bumpScale: 1.5 });
+  const m = new THREE.Mesh(geo, [mat, side]); m.rotation.x = -Math.PI / 2; m.position.y = 0.0;
   const g = new THREE.Group(); g.name = '울장갑'; g.add(m); return g;
 }
 // 수직형(버티컬) 검정 마우스: 세워진 달걀 모양 몸통, 엄지 받침, 휠, 버튼 홈, 로고

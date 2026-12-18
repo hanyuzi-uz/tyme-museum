@@ -973,7 +973,7 @@ function updateHint(dt) {
 
 // 입장 화면
 $('ov-title').textContent = CONFIG.title; $('ov-sub').textContent = CONFIG.subtitle;
-$('ov-controls').innerHTML = CONFIG.controls.map(r => `<li>${r.wasd ? '<span class="keys"><span class="cl"><span class="r w"><kbd>W</kbd></span><span class="r"><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></span><span class="or">또는</span><span class="cl"><span class="r w"><kbd>↑</kbd></span><span class="r"><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span></span></span>' : `<span class="keys">${r.keys.map(k => `<kbd>${k}</kbd>`).join('')}</span>`}<span class="kt">${r.text}</span></li>`).join('');
+$('ov-controls').innerHTML = CONFIG.controls.map(r => `<li>${r.wasd ? '<span class="keys"><span class="cl"><span class="r w"><kbd>W</kbd></span><span class="r"><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></span></span>' : `<span class="keys">${r.keys.map(k => `<kbd>${k}</kbd>`).join('')}</span>`}<span class="kt">${r.text}</span></li>`).join('');
 let started = false;
 function startGame() {
   started = true; mode = 'wall'; camera.position.set(0, EYE, START_Z); camera.rotation.set(0, 0, 0);
