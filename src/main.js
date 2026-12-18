@@ -4,6 +4,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CONFIG } from './config.js';
 
+// 글꼴(Pretendard)을 먼저 받아 두어야 캔버스에 그리는 글씨도 같은 글꼴로 나옴 (최대 4초 대기)
+await Promise.race([Promise.all([document.fonts.load('400 20px "Pretendard Variable"'), document.fonts.load('700 20px "Pretendard Variable"')]).catch(() => {}), new Promise(r => setTimeout(r, 4000))]);
+
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 const DEBUG_CAM = qs.get('cam');            // ?cam=x,z,yawDeg,pitchDeg&mode=free  (화면 확인용)
@@ -13,7 +16,8 @@ const IS_MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth
 if (IS_MOBILE && !DEBUG_CAM) document.body.classList.add('is-mobile');
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
-const PR_MAX = Math.min(devicePixelRatio, 2); let pr = PR_MAX;   // 해상도 상한(화면이 느리면 자동으로 낮춤)
+const PR_MAX = Math.min(devicePixelRatio, 2), PR_MIN = Math.min(1, PR_MAX);   // 화면 실제 픽셀보다 낮게는 절대 안 내림
+let pr = PR_MAX;   // 느린 화면이면 PR_MIN까지만 자동으로 낮춤
 renderer.setPixelRatio(pr);
 renderer.setSize(innerWidth, innerHeight);
 const scene = new THREE.Scene();
@@ -129,7 +133,7 @@ function wall(x1, z1, x2, z2, h, y0, cA, cB) {
   }
 }
 
-const FONT = '"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';   // 모든 글씨 공통 글꼴
+const FONT = '"Pretendard Variable",Pretendard,"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif';   // 모든 글씨 공통 글꼴
 function wrapLines(g, text, maxW) {
   const out = [];
   for (const para of String(text).split('\n')) {
@@ -235,7 +239,7 @@ wall(-22, -10, -10, -10, ROOM_H, 0, OUT, RED); wall(-22, 0, -10, 0, ROOM_H, 0, R
 // 오른쪽
 const BH = RB.B.h;   // 한유지 방은 더 크고 천장이 높음 (x 10~28, z -14~0)
 wall(25, -12, 25, 0, BH, 0, TEAL, OUT);        wall(22, 0.2, 22, 10, ROOM_H, 0, BLACK, OUT);
-wall(10, -12, 25, -12, BH, 0, OUT, TEAL);      wall(10, -12, 10, -10, BH, 0, OUT, TEAL);
+wall(10, -12, 25, -12, BH, 0, OUT, TEAL);      colorBox(9.9, BH / 2, -11.2, 0.2, BH, 2.0, OUT); colorBox(10.11, BH / 2, -11.15, 0.22, BH, 2.1, TEAL); addCollider(9.8, 10.2, -12.2, -10.2);
 wall(10, 0, 22, 0, BH, 0, TEAL, BLACK);        wall(22, 0, 25, 0, BH, 0, TEAL, OUT);     wall(10, 10, 22, 10, ROOM_H, 0, BLACK, OUT);
 // 홀 북쪽
 wall(-10, -10, 10, -10, HUB_H, 0, OUT, HUB);
@@ -475,6 +479,28 @@ CONFIG.hall.panels.forEach((p, i) => {
   point(cx + 3, 2.2, cz + 3, 0x4466ff, 30, 9);           // 옆에서 은은한 푸른빛
 }
 
+// 방 왼쪽(북쪽 벽 쪽): 종이로 오린 강아지와 고양이 (그림 그대로 잘라낸 평면 + 종이 질감 + 그림자)
+{
+  const rb = RB.B;
+  function paperCut(url, wd, ht, x, z, faceX, faceZ) {
+    loadTex(url, t => {
+      if (!t) return;
+      const grp = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 1.2, alphaTest: 0.5, roughness: 1, metalness: 0, side: THREE.DoubleSide });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(wd, ht), mat); m.position.y = ht / 2 + 0.02; grp.add(m);
+      const c = document.createElement('canvas'); c.width = 256; c.height = Math.round(256 * ht / wd); const g = c.getContext('2d');
+      g.filter = 'blur(6px) brightness(0)'; g.drawImage(t.image, 10, 10, c.width - 20, c.height - 20);
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry(wd * 1.04, ht * 1.04), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.55, depthWrite: false, side: THREE.FrontSide }));
+      sh.position.set(0.05, ht / 2 - 0.02, -0.045); grp.add(sh);
+      grp.position.set(x, 0, z); grp.rotation.y = Math.atan2(faceX - x, faceZ - z); world.add(grp);
+      addCollider(x - wd * 0.3, x + wd * 0.3, z - wd * 0.3, z + wd * 0.3);
+    });
+  }
+  paperCut('./assets/objects/dog.png', 2.6, 2.63, rb.x1 + 7.2, rb.z1 + 2.2, rb.x1 + 1, rb.z1 + 8);
+  paperCut('./assets/objects/cat.png', 1.75, 1.86, rb.x1 + 3.3, rb.z1 + 2.0, rb.x1 + 1, rb.z1 + 8);
+  spot(rb.x1 + 5.2, 6.2, rb.z1 + 6.2, rb.x1 + 5.2, 0.9, rb.z1 + 2.1, 0xfff1dc, 260, Math.PI / 5, 0.7);
+}
+
 // 문 위 표지판 + 문턱 빛
 function sign(room, color, x, y, z, yaw) {
   const rc = CONFIG.rooms[room];
@@ -666,9 +692,9 @@ function openStartWall() {
   mode = 'busy'; updateStatus();
 }
 function openCurtain() {
-  swishSound(1.9, 250, 1800, 0.55);
+  swishSound(4.2, 200, 1400, 0.45);
   mode = 'busy';
-  tween(1.9, p => { for (const m of curtainPanels) m.scale.x = 1 - 0.88 * ease(p); }, () => {
+  tween(4.2, p => { for (const m of curtainPanels) m.scale.x = 1 - 0.88 * ease(p); }, () => {
     for (const m of curtainPanels) { const i = wallMeshes.indexOf(m); if (i >= 0) wallMeshes.splice(i, 1); const j = pickables.indexOf(m); if (j >= 0) pickables.splice(j, 1); }
     mode = 'free'; updateStatus();
   });
@@ -967,7 +993,7 @@ function loop() {
   if (raw < 0.5) { perfAcc += raw; perfN++; }
   if (perfAcc > 1.5) {                           // 1.5초 평균 프레임 시간으로 해상도 자동 조절
     const ms = perfAcc / perfN * 1000;
-    if (ms > 34 && pr > 0.8) { pr = Math.max(0.8, pr - 0.1); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); }
+    if (ms > 34 && pr > PR_MIN) { pr = Math.max(PR_MIN, pr - 0.1); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); }
     else if (ms < 20 && pr < PR_MAX) { pr = Math.min(PR_MAX, pr + 0.1); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); }
     perfAcc = 0; perfN = 0;
   }
