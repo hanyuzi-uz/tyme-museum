@@ -370,7 +370,7 @@ const hubG = new THREE.Group(); hubG.rotation.y = HUB_ROT; world.add(hubG);
   addOBB(0, 0, PED + 0.1, PED + 0.1, HUB_ROT);
 }
 const RAINBOW = [0xe53935, 0xfb8c00, 0xfdd835, 0x43a047, 0x1e88e5, 0x3949ab, 0x6d4326, 0x141416];   // 빨주노초파남 + 갈색 + 검정
-const TAG_WORD = { '한유지': '단순함' };   // 이름표에 이름 대신 작품을 설명하는 단어
+const TAG_WORD = { '한유지': '단순함', '장태원': '소확행' };   // 이름표에 이름 대신 작품을 설명하는 단어
 // 브러시드 메탈 명판 (검은 각인 글씨)
 function metalTagTexture(word) {
   const W = 1400, H = 300, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
@@ -412,14 +412,16 @@ CONFIG.hall.panels.forEach((p, i) => {
     let w = maxH * r, h = maxH; if (w > maxW) { w = maxW; h = maxW / r; }
     photo.scale.set(w / 3.0, h / 1.9, 1);
   });
-  registerPick(photo, 'hall', { img: p.photo, title: p.name, text: intent });
+  registerPick(photo, 'hall', { img: p.photo, title: p.name, text: intent.split(/(?<=[.!?。])\s+/).join('\n\n') });
   const cardW = 3.0, cardH = 1.5;
+  const sents = intent.split(/(?<=[.!?。])\s+/).filter(Boolean), long_ = intent.length > 60;   // 긴 소개글은 문장마다 끊어 작게·읽기 좋게
   const card = basicPlane(cardW, cardH, cardTexture(cardW, cardH, [
-    { text: p.name, size: 54, gap: 10, weight: 700 }, { text: intent, size: 34, color: '#d6d2c8' }], { bg: '#121216', border: '#3a3a40', ppm: 260 }));
+    { text: p.name, size: long_ ? 44 : 54, gap: long_ ? 8 : 10, weight: 700 },
+    ...(long_ ? sents.map(t => ({ text: t, size: 25, color: '#d6d2c8', gap: 9 })) : [{ text: intent, size: 34, color: '#d6d2c8' }])], { bg: '#121216', border: '#3a3a40', ppm: 260, pad: long_ ? 18 : 28, padX: 34 }));
   card.position.set(px, 2.15, pz); card.rotation.y = yaw; hubG.add(card);
   { const [wx_, wz_] = L2W(nx * (off + 5.5), nz * (off + 5.5)), [tx_, tz_] = L2W(px, pz);   // 벽의 사진·카드를 비추는 스포트
     spot(wx_, 8.6, wz_, tx_, 3.0, tz_, 0xfff2e0, 260, Math.PI / 11, 0.9); }
-  registerPick(card, 'hall', { img: p.photo, title: p.name, text: intent });
+  registerPick(card, 'hall', { img: p.photo, title: p.name, text: sents.join('\n\n') });
   // 받침대 위 자리표시(무지개 순서 상자) — 벽 앞, 받침대 가장자리 쪽. 3D 모델이 들어오면 대체
   const tx = nz, tz = -nx;   // 관람객 기준 왼쪽→오른쪽 방향(바깥에서 벽을 마주 볼 때)
   const grp = new THREE.Group();
@@ -494,7 +496,7 @@ function placeShelf(person, dir, ORDER, K, flat) {
   }
 }
 placeShelf('한유지', '한유지 물건', ['명상록', '도둑맞은집중력', '단무지', '보편타당한당신_팜플렛', '휴지', '수첩', '울장갑', '마우스'], 3.2, false);
-placeShelf('장태원', '장태원 물건', ['코카콜라제로라벨', '펜뚜껑_분홍', '이음카드', '리필심', '카누스틱', '펜뚜껑_하늘', '하트책갈피', '펜뚜껑_보라', '플래너'], 3.0, true);
+placeShelf('장태원', '장태원 물건', ['코카콜라제로라벨', '펜뚜껑_분홍', '이음카드', '리필심', '카누스틱', '펜뚜껑_하늘', '하트책갈피', '펜뚜껑_보라', '플래너'], 5.5, true);
 // 받침대 위 물건 클릭 → 항공(위에서 내려다보기) 시점. 눈에 안 보이는 큰 클릭 영역을 줄 전체에 둠
 for (const p of CONFIG.hall.panels) {
   const [nx, nz] = FACES[p.face];
