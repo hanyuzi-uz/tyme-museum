@@ -432,8 +432,8 @@ CONFIG.hall.panels.forEach((p, i) => {
   grp.traverse(m => { if (m.isMesh) { m.userData.kind = 'shelf'; m.userData.shelf = { nx, nz }; pickables.push(m); } });
   // 받침대 가장자리 이름표
   const tagG = new THREE.Group(); tagG.rotation.y = yaw; tagG.position.set(0, PED_H + 0.055, 0); hubG.add(tagG);
-  const tag = basicPlane(1.4, 0.3, metalTagTexture(TAG_WORD[p.name] || p.name));
-  tag.rotation.x = -Math.PI / 2; tag.position.set(0, 0, PED - 0.35); tagG.add(tag);   // 글씨 윗부분이 중앙을 향함 = 바깥에서 바르게 읽힘
+  const tag = basicPlane(0.7, 0.15, metalTagTexture(TAG_WORD[p.name] || p.name));
+  tag.rotation.x = -Math.PI / 2; tag.position.set(0, 0, PED - 0.25); tagG.add(tag);   // 글씨 윗부분이 중앙을 향함 = 바깥에서 바르게 읽힘
 });
 // 모서리 틈: 벽 사이로 새어 나오는 간접조명
 {
@@ -493,12 +493,12 @@ function placeShelf(person, dir, ORDER, K, flat) {
     });
   }
 }
-placeShelf('한유지', '한유지 물건', ['명상록', '도둑맞은집중력', '단무지', '보편타당한당신_팜플렛', '휴지', '수첩', '울장갑', '마우스'], 1.6, false);
+placeShelf('한유지', '한유지 물건', ['명상록', '도둑맞은집중력', '단무지', '보편타당한당신_팜플렛', '휴지', '수첩', '울장갑', '마우스'], 3.2, false);
 placeShelf('장태원', '장태원 물건', ['코카콜라제로라벨', '펜뚜껑_분홍', '이음카드', '리필심', '카누스틱', '펜뚜껑_하늘', '하트책갈피', '펜뚜껑_보라', '플래너'], 3.0, true);
 // 받침대 위 물건 클릭 → 항공(위에서 내려다보기) 시점. 눈에 안 보이는 큰 클릭 영역을 줄 전체에 둠
 for (const p of CONFIG.hall.panels) {
   const [nx, nz] = FACES[p.face];
-  const hb = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.4, 0.8), new THREE.MeshBasicMaterial({ visible: false }));
+  const hb = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.5, 1.0), new THREE.MeshBasicMaterial({ visible: false }));
   hb.position.set(nx * OBJ_D, PED_H + 0.2, nz * OBJ_D); hb.rotation.y = Math.atan2(nx, nz); hubG.add(hb);
   hb.userData.kind = 'shelf'; hb.userData.shelf = { nx, nz }; pickables.push(hb);
 }
