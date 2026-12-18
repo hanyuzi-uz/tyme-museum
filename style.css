@@ -1,5 +1,5 @@
 html, body { margin: 0; height: 100%; background: #050506; color: #e8e6e1; overflow: hidden;
-  font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+  font-family: "Nanum Myeongjo", "NanumMyeongjo", "Noto Serif KR", "Batang", serif; }
 canvas#c { display: block; width: 100vw; height: 100vh; }
 
 #cross { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%;
