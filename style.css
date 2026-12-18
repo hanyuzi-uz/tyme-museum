@@ -1,0 +1,33 @@
+html, body { margin: 0; height: 100%; background: #050506; color: #e8e6e1; overflow: hidden;
+  font-family: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+canvas#c { display: block; width: 100vw; height: 100vh; }
+
+#cross { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%;
+  background: rgba(255,255,255,.75); pointer-events: none; z-index: 5; display: none; }
+#hint { position: fixed; left: 50%; top: 57%; transform: translateX(-50%); font-size: 14px; color: #f1efe9;
+  text-shadow: 0 0 8px #000, 0 0 3px #000; pointer-events: none; z-index: 5; opacity: 0; transition: opacity .15s; white-space: nowrap; }
+#status { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); font-size: 13px; color: #b9b5aa;
+  letter-spacing: .04em; text-shadow: 0 0 6px #000; pointer-events: none; z-index: 5; display: none; text-align: center; }
+
+#overlay { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: rgba(5,5,6,.92); text-align: center; gap: 14px; }
+#overlay h1 { margin: 0; font-weight: 300; letter-spacing: .32em; font-size: 30px; }
+#overlay p { margin: 0; color: #9a9890; font-size: 14px; }
+#overlay ul { list-style: none; padding: 0; margin: 10px 0 6px; color: #cfccc4; font-size: 14px; line-height: 2; }
+#overlay .small, .small { font-size: 12px; color: #77756f; }
+#enter { padding: 12px 44px; background: none; color: #e8e6e1; border: 1px solid #b9b5aa; letter-spacing: .25em; font-size: 15px; cursor: pointer; font-family: inherit; }
+#enter:hover { background: #e8e6e1; color: #050506; }
+
+#mobile { position: fixed; inset: 0; z-index: 30; display: none; flex-direction: column; align-items: center; justify-content: center;
+  background: #050506; text-align: center; padding: 24px; gap: 8px; }
+#mobile h1 { font-weight: 300; font-size: 22px; letter-spacing: .1em; }
+#mobile p { color: #9a9890; font-size: 14px; line-height: 1.8; }
+body.is-mobile #mobile { display: flex; }
+body.is-mobile #overlay { display: none; }
+
+#modal { position: fixed; inset: 0; z-index: 25; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.82); cursor: pointer; }
+#modal.on { display: flex; }
+#modal-box { max-width: 88vw; max-height: 92vh; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+#modal-img { max-width: 86vw; max-height: 70vh; box-shadow: 0 0 40px rgba(0,0,0,.8); }
+#modal-title { font-size: 18px; letter-spacing: .06em; }
+#modal-text { font-size: 15px; color: #cfccc4; line-height: 1.8; max-width: 760px; white-space: pre-wrap; }

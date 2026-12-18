@@ -1,0 +1,67 @@
+// =====================================================================
+//  TYME 미술관 설정 파일 — 값만 바꾸면 공간/문구/작품이 바뀝니다.
+//  (구조를 바꾸는 값은 아래 [구조] 항목, 나머지는 자유롭게 수정 가능)
+// =====================================================================
+export const CONFIG = {
+  // ---- 문구 ----------------------------------------------------------
+  title: 'TYME 미술관',            // 입장 화면·시작 벽에 표시되는 전시 제목 (미정 → 정해지면 교체)
+  subtitle: '전시 제목 · 참여자 크레딧 (미정)',
+
+  // 기획의도 벽(동굴 끝 검은 벽)에 한 번에 표시되는 문장
+  intent: {
+    title: '기획의도',
+    lines: ['무지개처럼, 우리는 하나가 아니기에', '아름답지 않은가.'],
+  },
+
+  // ---- 동굴(복도) 활동사진 --------------------------------------------
+  // assets/lobby-photos/1.jpg ~ N.jpg 를 번호 순서대로 사용합니다.
+  // 한 줄 설명은 assets/captions.txt 에 "1 | 설명" 형식으로 적으면 됩니다.
+  lobby: {
+    dir: 'assets/lobby-photos',
+    count: 8,
+    captionsFile: 'assets/captions.txt',
+  },
+
+  // ---- 중앙 홀 ---------------------------------------------------------
+  hall: {
+    wallDist: 5.6,   // [구조] 받침대 중심에서 검은 벽까지 거리(m)
+    wallW: 6,        // [구조] 검은 벽 폭(m)
+    panelShift: 2.2, // [구조] 벽을 옆으로 밀어 회오리(풍차) 모양으로 배치 (0이면 면 정중앙)
+    wallH: 4.5,      // [구조] 검은 벽 높이(m)
+    // 받침대 4면 = 4명. 면: N(북) E(동) S(남) W(서)
+    panels: [
+      { face: 'N', name: '권은영', photo: 'assets/hall-photos/1.jpg' },
+      { face: 'E', name: '박민호', photo: 'assets/hall-photos/2.jpg' },
+      { face: 'S', name: '장태원', photo: 'assets/hall-photos/3.jpg' },
+      { face: 'W', name: '한유지', photo: 'assets/hall-photos/4.jpg' },
+    ],
+    // 각자 기획의도: assets/hall-intents.txt 에 "1 | 내용" (1=N, 2=E, 3=S, 4=W)
+    intentsFile: 'assets/hall-intents.txt',
+    // 받침대 위 3D 작품(.glb). 파일이 준비되면 추가하세요.
+    // 예) { face: 'N', file: 'assets/hall-3d/권은영.glb', scale: 1 }
+    models: [],
+  },
+
+  // ---- 개인 전시실 ------------------------------------------------------
+  // works: 영상/이미지 파일 (비어 있으면 회색 자리표시가 나옵니다)
+  // 예) works: [{ src: 'assets/rooms/A/작품1.mp4', title: '작품 제목' }]
+  rooms: {
+    A: { label: 'ROOM A', artist: '작가 A', ratio: [16, 9], accent: 0xe0584d, light: 0xff6a5a, lightI: 110, works: [] },
+    B: { label: 'ROOM B', artist: '작가 B', ratio: [4, 3],  accent: 0x3fb8b0, light: 0x4fd1c5, lightI: 110, works: [] },
+    C: { label: 'ROOM C', artist: '작가 C', ratio: [16, 9], accent: 0x9a9ca4, light: 0xffffff, lightI: 60,  works: [] },
+    D: { label: 'ROOM D', artist: '작가 D', ratio: [16, 9], accent: 0x9a9ca4, light: 0xffffff, lightI: 60,  works: [] },
+  },
+
+  // ---- 소리 -------------------------------------------------------------
+  bgm: null,        // 예) 'assets/bgm.mp3'  (없으면 배경음악 없음)
+  sfx: true,        // 발소리·커튼 소리(웹에서 합성) 켜기/끄기
+
+  // ---- 조작 안내(시작 벽/입장 화면) -----------------------------------
+  controls: [
+    '마우스 : 시점 회전',
+    '동굴 : 사진 클릭 (또는 W) → 앞으로 이동 · 아래 카드 클릭 → 확대',
+    '커튼 클릭 → 열림,  이후  W A S D 이동 · Shift 달리기',
+    '작품·카드 클릭 → 확대 / 닫기: 클릭',
+    'ESC : 일시정지 · M : 소리 켜기/끄기',
+  ],
+};

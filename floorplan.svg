@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 1250" font-family="Malgun Gothic, system-ui, sans-serif">
+  <rect width="1100" height="1250" fill="#16171a"/>
+  <text x="40" y="44" fill="#e8e6e1" font-size="22" letter-spacing="4">TYME MUSEUM · FLOOR PLAN v1.3 (FINAL)</text>
+  <text x="40" y="68" fill="#8d8b84" font-size="13">1칸 = 1m · 중앙 홀 20×20m(천장 10m) · 전시실 12×10m(천장 5.5m) · 동굴 터널 5×24m + 기획의도 공간 8×6m</text>
+
+  <!-- 좌표 변환: x_px = 550 + x*20, y_px = 110 + (z+10)*20 -->
+
+  <!-- 전시실 A (붉은 로스코풍), C (검정) -->
+  <rect x="110" y="110" width="240" height="200" fill="#2a1212" stroke="#b23a30" stroke-width="3"/>
+  <rect x="110" y="310" width="240" height="200" fill="#060607" stroke="#55575e" stroke-width="3"/>
+  <!-- 전시실 B (어두운 청록), D (검정) -->
+  <rect x="750" y="110" width="240" height="200" fill="#0e2426" stroke="#2a8f8a" stroke-width="3"/>
+  <rect x="750" y="310" width="240" height="200" fill="#060607" stroke="#55575e" stroke-width="3"/>
+
+  <!-- 중앙 홀 -->
+  <rect x="350" y="110" width="400" height="400" fill="#202126" stroke="#e8e6e1" stroke-width="3"/>
+  <circle cx="550" cy="310" r="80" fill="none" stroke="#6d6f78" stroke-width="2" stroke-dasharray="6 6"/>
+  <!-- 4면 받침대 (4m x 4m) -->
+  <rect x="510" y="270" width="80" height="80" fill="#2f3036" stroke="#e8e6e1" stroke-width="2"/>
+  <g fill="#e8e6e1" font-size="11" text-anchor="middle">
+    <text x="550" y="264">면 1</text>
+    <text x="550" y="366">면 3</text>
+    <text x="498" y="314" text-anchor="end">면 4</text>
+    <text x="602" y="314" text-anchor="start">면 2</text>
+  </g>
+
+  <!-- 동굴: 기획의도 공간(x -4..4, z 10..16) + 터널(x -2.5..2.5, z 16..40) -->
+  <path d="M470 510 L630 510 L630 630 L600 630 L600 1110 L500 1110 L500 630 L470 630 Z" fill="#1b1814" stroke="#8a7a62" stroke-width="3" stroke-dasharray="10 5"/>
+
+  <!-- 출입구(개구부) -->
+  <g stroke="#202126" stroke-width="6">
+    <line x1="350" y1="170" x2="350" y2="250"/>
+    <line x1="350" y1="370" x2="350" y2="450"/>
+    <line x1="750" y1="170" x2="750" y2="250"/>
+    <line x1="750" y1="370" x2="750" y2="450"/>
+  </g>
+  <line x1="513" y1="510" x2="587" y2="510" stroke="#1b1814" stroke-width="6"/>
+
+  <!-- 암막커튼 (터널 끝, 클릭하면 양옆으로 열림) -->
+  <rect x="500" y="626" width="100" height="8" fill="#1b1b1f" stroke="#c9c5ba" stroke-width="1.5"/>
+  <g stroke="#c9c5ba" stroke-width="1"><line x1="525" y1="626" x2="525" y2="634"/><line x1="550" y1="626" x2="550" y2="634"/><line x1="575" y1="626" x2="575" y2="634"/></g>
+  <line x1="602" y1="630" x2="636" y2="642" stroke="#8a7a62" stroke-width="1" stroke-dasharray="3 3"/>
+  <text x="640" y="646" fill="#e8e6e1" font-size="12">암막커튼 (두껍고 무거운 천)</text>
+  <text x="640" y="662" fill="#9a9890" font-size="11">클릭 → 양옆으로 열림</text>
+
+  <!-- 활동사진 8장 (2.5m 간격, 공중) · 번호는 관람 순서(1이 입구 쪽) -->
+  <g fill="#e8e6e1" opacity="0.9">
+    <rect x="535" y="1022" width="30" height="16"/>
+    <rect x="535" y="972" width="30" height="16"/>
+    <rect x="535" y="922" width="30" height="16"/>
+    <rect x="535" y="872" width="30" height="16"/>
+    <rect x="535" y="822" width="30" height="16"/>
+    <rect x="535" y="772" width="30" height="16"/>
+    <rect x="535" y="722" width="30" height="16"/>
+    <rect x="535" y="672" width="30" height="16"/>
+  </g>
+  <g fill="#b9a98c" font-size="11" text-anchor="end">
+    <text x="528" y="1035">1</text>
+    <text x="528" y="985">2</text>
+    <text x="528" y="935">3</text>
+    <text x="528" y="885">4</text>
+    <text x="528" y="835">5</text>
+    <text x="528" y="785">6</text>
+    <text x="528" y="735">7</text>
+    <text x="528" y="685">8</text>
+  </g>
+  <line x1="550" y1="1060" x2="550" y2="650" stroke="#8a7a62" stroke-width="1.5" stroke-dasharray="4 4"/>
+
+  <!-- 기획의도 공간 라벨 -->
+  <rect x="510" y="571" width="80" height="6" fill="#000" stroke="#e8e6e1" stroke-width="1.5"/>
+  <text x="550" y="604" fill="#e8e6e1" font-size="12" text-anchor="middle" letter-spacing="2">기획의도</text>
+  <text x="550" y="552" fill="#6d6f78" font-size="10" text-anchor="middle">검정 벽 뒷면</text>
+  <g stroke="#8a7a62" stroke-width="1" stroke-dasharray="3 3"><line x1="592" y1="574" x2="640" y2="574"/></g>
+  <text x="646" y="570" fill="#e8e6e1" font-size="12">기획의도 벽 (검정, 폭 4m)</text>
+  <text x="646" y="587" fill="#9a9890" font-size="11">터널 쪽 면에 문장 전체 표시</text>
+  <text x="646" y="603" fill="#9a9890" font-size="11">양옆 2m 통로로 돌아 홀로 이동</text>
+
+  <!-- 홀 라벨 -->
+  <g fill="#e8e6e1" text-anchor="middle">
+    <text x="550" y="150" font-size="18" letter-spacing="3">CENTRAL HALL</text>
+    <text x="550" y="172" font-size="12" fill="#9a9890">허브 · 공동 전시</text>
+    <text x="550" y="430" font-size="12" fill="#e8e6e1">공동 3D 작품 (4면 받침대)</text>
+    <text x="550" y="448" font-size="11" fill="#9a9890">받침대 위 4인 작품 · 전방위 관람</text>
+  </g>
+
+  <!-- 전시실 라벨 -->
+  <g text-anchor="middle" font-size="20" letter-spacing="2">
+    <text x="230" y="195" fill="#d9534a">ROOM A</text>
+    <text x="230" y="395" fill="#8d8b84">ROOM C</text>
+    <text x="870" y="195" fill="#3fb8b0">ROOM B</text>
+    <text x="870" y="395" fill="#8d8b84">ROOM D</text>
+  </g>
+  <g text-anchor="middle" font-size="12" fill="#9a9890">
+    <text x="230" y="216">개인전시실 · 작품 1~2점</text>
+    <text x="230" y="234">16:9 가로 영상</text>
+    <text x="230" y="252" fill="#d9534a">벽: 위 붉은 검정 / 아래 밝은 붉은색</text>
+    <text x="230" y="416">개인전시실 · 작품 1~2점</text>
+    <text x="230" y="434">16:9 가로 영상</text>
+    <text x="230" y="452">벽: 검정</text>
+    <text x="870" y="216">개인전시실 · 작품 1~2점</text>
+    <text x="870" y="234">4:3 가로 영상</text>
+    <text x="870" y="252" fill="#3fb8b0">벽: 어두운 청록</text>
+    <text x="870" y="416">개인전시실 · 작품 1~2점</text>
+    <text x="870" y="434">16:9 가로 영상</text>
+    <text x="870" y="452">벽: 검정</text>
+  </g>
+
+  <!-- 동굴 설명 -->
+  <g font-size="11" fill="#9a9890">
+    <text x="640" y="745" font-size="13" fill="#b9a98c">동굴 터널 (활동사진 8장)</text>
+    <text x="640" y="765">사진이 공중에 떠 있음 (원본 비율 그대로)</text>
+    <text x="640" y="783">클릭 → 사진 통과 → 다음 사진까지 약 2.5m</text>
+    <text x="640" y="801">(3발자국 · 카메라 흔들림 · 발소리)</text>
+    <text x="640" y="819">마지막 사진 뒤 커튼 → 기획의도 공간</text>
+  </g>
+
+  <!-- 시작 위치 -->
+  <g stroke="#e8e6e1" stroke-width="2" fill="#e8e6e1">
+    <line x1="550" y1="1100" x2="550" y2="1082"/>
+    <polygon points="550,1072 543,1088 557,1088"/>
+  </g>
+  <text x="550" y="1138" fill="#e8e6e1" font-size="13" text-anchor="middle" letter-spacing="3">START (동굴 입구)</text>
+
+  <!-- 범례 -->
+  <g font-size="12" fill="#9a9890">
+    <text x="40" y="800" fill="#e8e6e1" font-size="13">관람 순서</text>
+    <text x="40" y="822">① 동굴 입구 → ② 활동사진 8장 (클릭 이동)</text>
+    <text x="40" y="842">③ 기획의도 → ④ 중앙 홀 (공동 3D 작품)</text>
+    <text x="40" y="862">⑤ 개인 전시실 A~D (1인칭 자유 이동)</text>
+
+    <rect x="40" y="896" width="60" height="14" fill="#1a0808"/>
+    <rect x="40" y="910" width="60" height="14" fill="#b23a30"/>
+    <text x="112" y="914">A 벽면: 위 어두운 붉은 검정 / 아래 밝은 붉은색 (로스코풍)</text>
+    <rect x="40" y="934" width="60" height="28" fill="#0e3a3a"/>
+    <text x="112" y="952">B 벽면: 어두운 청록</text>
+    <rect x="40" y="968" width="60" height="14" fill="#060607" stroke="#55575e"/>
+    <text x="112" y="980">C · D 벽면: 검정</text>
+
+    <text x="40" y="1008">바닥: 짙은 대리석 · 출입구 폭 4m · 문 높이 3.6m</text>
+    <text x="40" y="1028">PC 전용 (키보드 + 마우스) · 1차 버전: 방명록·3인칭 제외</text>
+  </g>
+
+  <!-- 스케일 바 -->
+  <g stroke="#e8e6e1" stroke-width="2" fill="#e8e6e1" font-size="11">
+    <line x1="40" y1="1220" x2="240" y2="1220"/>
+    <line x1="40" y1="1214" x2="40" y2="1226"/><line x1="240" y1="1214" x2="240" y2="1226"/>
+    <text x="250" y="1224" stroke="none">10m</text>
+  </g>
+</svg>

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>TYME 미술관</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.js", "three/addons/": "./lib/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="cross"></div>
+<div id="hint"></div>
+<div id="status"></div>
+
+<div id="overlay">
+  <h1 id="ov-title">TYME 미술관</h1>
+  <p id="ov-sub"></p>
+  <ul id="ov-controls"></ul>
+  <button id="enter">입장하기</button>
+  <p class="small" id="ov-note">PC 크롬/엣지 권장 · 소리가 나옵니다</p>
+</div>
+
+<div id="mobile">
+  <h1>PC에서 이용해 주세요</h1>
+  <p>이 전시는 키보드와 마우스로 관람하도록 만들어졌습니다.<br>컴퓨터의 브라우저에서 다시 접속해 주세요.</p>
+</div>
+
+<div id="modal">
+  <div id="modal-box">
+    <img id="modal-img" alt="">
+    <div id="modal-title"></div>
+    <div id="modal-text"></div>
+    <div class="small">클릭하면 닫힙니다</div>
+  </div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
