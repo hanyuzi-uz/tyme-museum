@@ -21,77 +21,117 @@ const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SR
 const std = (o = {}) => new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0, ...o });
 const avg = (x0, y0, x1, y1) => { const c = crop(x0, y0, x1, y1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let r = 0, g = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; } return new THREE.Color(r / n / 255, g / n / 255, b / n / 255).convertSRGBToLinear(); };
 
-// 책: 위쪽 면 = 사진 속 표지, 아래 = 표지 반복, 책등 한쪽 · 나머지 세 면은 종이 단면색
-function book(name, box, thick, spineSide, spineCol, pageCol = 0xe9e2cf) {
-  const [x0, y0, x1, y1] = box, w = (x1 - x0) * S, d = (y1 - y0) * S, cover = tex(crop(...box));
-  const mats = [0, 1, 2, 3, 4, 5].map(i => std({ color: pageCol, roughness: 0.9 }));
-  mats[spineSide === 'left' ? 1 : 0] = std({ color: spineCol, roughness: 0.6 });
-  mats[2] = std({ map: cover, roughness: 0.55 }); mats[3] = std({ map: cover, roughness: 0.55 });
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, thick, d), mats); m.position.y = thick / 2; m.name = name;
-  const g = new THREE.Group(); g.name = name; g.add(m); return g;
+
+const FONT = '"Nanum Myeongjo","Malgun Gothic","Noto Serif KR",serif';
+const lin = c => new THREE.Color(c);
+// 종이 단면(쪽 줄무늬) 텍스처
+function pagesTex(horizontal) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#efe8d4'; g.fillRect(0, 0, 256, 64);
+  g.strokeStyle = 'rgba(150,135,100,.55)'; g.lineWidth = 1; for (let y = 2; y < 64; y += 2.4) { g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke(); }
+  const t = tex(c); return t;
 }
-// 단무지 포장 용기 2개
-function danmuji() {
-  const g = new THREE.Group(); g.name = '단무지';
-  const boxes = [[728, 165, 906, 350], [728, 380, 906, 565]];
-  boxes.forEach((b, i) => {
-    const w = (b[2] - b[0]) * S, d = (b[3] - b[1]) * S, h = 0.028, top = tex(crop(...b));
-    const side = std({ color: 0xe8b52c, roughness: 0.25, transparent: true, opacity: 0.88 });
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [side, side, std({ map: top, roughness: 0.2, transparent: true, opacity: 0.92 }), side, side, side]);
-    m.position.set(0, h / 2, (i === 0 ? -1 : 1) * (d / 2 + 0.006)); g.add(m);
-  });
+const bright = (map, k = 0.45) => std({ map, emissiveMap: map, emissive: new THREE.Color(k, k, k), roughness: 0.55 });
+// 책: 윗면=표지(사진), 책등 쪽은 표지색, 나머지 세 면은 쪽 단면. 앞표지 두께는 살짝 튀어나온 판으로
+function book(name, box, thick, spineSide, spineCol) {
+  const [x0, y0, x1, y1] = box, w = (x1 - x0) * S, d = (y1 - y0) * S, cover = tex(crop(...box));
+  const pg = std({ map: pagesTex(), roughness: 0.9 }), sp = std({ color: spineCol, roughness: 0.5 });
+  const mats = [pg, pg, bright(cover), bright(cover), pg, pg];
+  mats[spineSide === 'left' ? 1 : 0] = sp; mats[spineSide === 'left' ? 0 : 1] = pg;
+  const g = new THREE.Group(); g.name = name;
+  const inner = new THREE.Mesh(new THREE.BoxGeometry(w - 0.006, thick - 0.006, d - 0.004), pg); inner.position.set(spineSide === 'left' ? 0.002 : -0.002, thick / 2, 0);
+  const cv = new THREE.Mesh(new THREE.BoxGeometry(w, thick, d), mats); cv.position.y = thick / 2; g.add(cv);
+  // 표지 판 (위·아래 얇은 하드커버 느낌)
+  for (const yy of [0.0015, thick - 0.0015]) { const pl = new THREE.Mesh(new THREE.BoxGeometry(w + 0.002, 0.003, d + 0.002), bright(cover)); pl.position.y = yy; g.add(pl); }
   return g;
 }
-// 전시 팜플렛(얇은 종이)
+// 단무지: 용기를 뒤집어 놓은 모습 — 노란 반투명 바닥면이 위로, 테두리 턱과 홈 무늬
+function danmuji() {
+  const g = new THREE.Group(); g.name = '단무지';
+  const W = 0.078, D = 0.083, H = 0.032;
+  const plastic = std({ color: 0xf2c23a, roughness: 0.18, metalness: 0, transparent: true, opacity: 0.86 });
+  const deep = std({ color: 0xd79a12, roughness: 0.25, transparent: true, opacity: 0.9 });
+  const c = document.createElement('canvas'); c.width = c.height = 256; const q = c.getContext('2d'); q.fillStyle = '#f3c63c'; q.fillRect(0, 0, 256, 256);
+  q.strokeStyle = '#c99410'; q.lineWidth = 3; for (let i = 24; i < 256; i += 26) { q.beginPath(); q.moveTo(i, 28); q.lineTo(i, 228); q.stroke(); }
+  q.lineWidth = 5; q.strokeRect(14, 14, 228, 228); q.beginPath(); q.ellipse(128, 128, 70, 86, 0, 0, 6.3); q.stroke();
+  const top = std({ map: tex(c), roughness: 0.2, transparent: true, opacity: 0.9 });
+  for (let i = 0; i < 2; i++) {
+    const t = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), [plastic, plastic, top, plastic, plastic, plastic]); body.position.y = H / 2; t.add(body);
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(W + 0.006, 0.005, D + 0.006), deep); lip.position.y = 0.0025; t.add(lip);   // 아래쪽 턱(뚜껑 쪽)
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(W - 0.014, 0.004, D - 0.014), deep); rim.position.y = H + 0.002; t.add(rim);   // 바닥 가장자리 단
+    t.position.z = (i === 0 ? -1 : 1) * D / 2; t.rotation.y = i === 0 ? 0.02 : -0.015; g.add(t);
+  }
+  return g;
+}
+// 전시 팜플렛: 연두색 종이에 제목을 직접 그림
 function pamphlet() {
-  const b = [893, 165, 1128, 598], w = (b[2] - b[0]) * S, d = (b[3] - b[1]) * S, t = 0.003, paper = std({ color: 0xa9e6a0, roughness: 0.9 });
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, t, d), [paper, paper, std({ map: tex(crop(...b)), roughness: 0.8 }), paper, paper, paper]); m.position.y = t / 2;
-  const g = new THREE.Group(); g.name = '보편타당한당신_팜플렛'; g.add(m); return g;
+  const w = 0.105, d = 0.19, t = 0.003, cv = document.createElement('canvas'); cv.width = 420; cv.height = 760; const g = cv.getContext('2d');
+  g.fillStyle = '#a8e69a'; g.fillRect(0, 0, 420, 760);
+  g.fillStyle = '#10110f'; g.textAlign = 'left'; g.textBaseline = 'top';
+  g.font = `700 86px ${FONT}`; ['보편', '타당', '한', '당신'].forEach((l, i) => g.fillText(l, 36, 34 + i * 96));
+  g.font = `400 44px ${FONT}`; g.fillText('You,', 250, 330); g.fillText('As You', 250, 380); g.fillText('Are', 250, 430);
+  g.font = `400 30px ${FONT}`; g.fillText('Sim', 36, 600); g.fillText('Lee', 36, 636); g.fillText('Da eun', 36, 672);
+  g.strokeStyle = '#10110f'; g.lineWidth = 3; g.strokeRect(14, 14, 392, 732);
+  const paper = std({ color: 0xa8e69a, roughness: 0.9 });
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, t, d), [paper, paper, std({ map: tex(cv), roughness: 0.8, emissive: 0x303030 }), paper, paper, paper]); m.position.y = t / 2;
+  const grp = new THREE.Group(); grp.name = '보편타당한당신_팜플렛'; grp.add(m); return grp;
 }
-// 원통형 휴지: 몸통 하늘색, 한쪽 끝 면에 노란 스마일
+// 원통형 휴지: 파란 몸통, 한쪽 끝 면에 노란 스마일
 function tissue() {
-  const r = 175 * S / 2, len = 390 * S, col = avg(1150, 300, 1250, 520);
-  const smile = document.createElement('canvas'); smile.width = smile.height = 512; const g = smile.getContext('2d');
-  g.fillStyle = '#' + col.clone().convertLinearToSRGB().getHexString(); g.fillRect(0, 0, 512, 512);
-  g.strokeStyle = '#f6c915'; g.fillStyle = '#f6c915'; g.lineCap = 'round'; g.lineWidth = 22;
-  g.beginPath(); g.arc(256, 256, 150, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
-  g.beginPath(); g.arc(196, 205, 20, 0, 6.3); g.fill(); g.beginPath(); g.arc(316, 205, 20, 0, 6.3); g.fill();
-  const plain = document.createElement('canvas'); plain.width = plain.height = 64; const pg = plain.getContext('2d'); pg.fillStyle = '#' + col.clone().convertLinearToSRGB().getHexString(); pg.fillRect(0, 0, 64, 64);
-  const body = std({ color: col, roughness: 0.4 });
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 48), [body, std({ map: tex(plain), roughness: 0.4 }), std({ map: tex(smile), roughness: 0.4 })]);
-  m.rotation.x = Math.PI / 2; m.position.y = r; const grp = new THREE.Group(); grp.name = '휴지'; grp.add(m); return grp;
+  const r = 0.039, len = 0.17, blue = '#2f86d8';
+  const sm = document.createElement('canvas'); sm.width = sm.height = 512; const g = sm.getContext('2d');
+  g.fillStyle = blue; g.fillRect(0, 0, 512, 512); g.strokeStyle = '#f6c915'; g.fillStyle = '#f6c915'; g.lineCap = 'round'; g.lineWidth = 24;
+  g.beginPath(); g.arc(256, 270, 150, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+  g.beginPath(); g.arc(196, 205, 22, 0, 6.3); g.fill(); g.beginPath(); g.arc(316, 205, 22, 0, 6.3); g.fill();
+  const pl = document.createElement('canvas'); pl.width = pl.height = 64; pl.getContext('2d').fillStyle = blue; pl.getContext('2d').fillRect(0, 0, 64, 64);
+  const body = std({ color: lin(blue), roughness: 0.35 });
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 48), [body, std({ map: tex(pl), roughness: 0.4 }), std({ map: tex(sm), roughness: 0.4 })]);
+  m.rotation.x = Math.PI / 2; m.rotation.z = Math.PI; m.position.y = r; const grp = new THREE.Group(); grp.name = '휴지'; grp.add(m); return grp;
 }
-// 폭신한 남색 점박이 수첩
+// 폭신한 남색 점박이 수첩 (사진 무늬 + 폭신한 모서리)
 function notebook() {
-  const b = [1235, 210, 1560, 565], w = (b[2] - b[0]) * S, d = (b[3] - b[1]) * S, t = 0.022, navy = std({ color: avg(1300, 330, 1340, 420), roughness: 0.95 });
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, t, d), [navy, navy, std({ map: tex(crop(...b)), roughness: 0.95 }), navy, navy, navy]); m.position.y = t / 2;
-  const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.004, 24), std({ color: 0xf2efe6, roughness: 0.5 })); btn.position.set((1483 - (b[0] + b[2]) / 2) * S, t + 0.002, (385 - (b[1] + b[3]) / 2) * S);
-  const g = new THREE.Group(); g.name = '수첩'; g.add(m, btn); return g;
+  const b = [1235, 210, 1560, 565], w = (b[2] - b[0]) * S, d = (b[3] - b[1]) * S, t = 0.022, cover = tex(crop(...b));
+  const navy = std({ color: 0x1b2a55, roughness: 0.98 }), top = std({ map: cover, roughness: 0.98 });
+  const g = new THREE.Group(); g.name = '수첩';
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, t, d), [navy, navy, top, navy, navy, navy]); m.position.y = t / 2; g.add(m);
+  const puff = new THREE.Mesh(new THREE.BoxGeometry(w - 0.01, 0.006, d - 0.01), top); puff.position.y = t + 0.002; g.add(puff);
+  const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.004, 24), std({ color: 0xf2efe6, roughness: 0.5 })); btn.position.set(0.045, t + 0.007, 0.02); g.add(btn);
+  const band = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.002, d), std({ color: 0xf2efe6, roughness: 0.6 })); band.position.set(0.0, t + 0.0055, 0); g.add(band);
+  return g;
 }
-// 울 장갑: 사진에서 오려낸 윤곽을 두께 2.5cm로 밀어낸 판
+// 줄무늬 울장갑: 사진에서 따낸 윤곽을 도톰하게 밀어내고, 갈색·크림 줄무늬 뜨개 무늬와 골지 소매를 입힘
 function gloveMesh() {
   const W = gloveJ.w, H = gloveJ.h, sh = new THREE.Shape();
   gloveJ.pts.forEach(([x, y], i) => { const X = (x - W / 2) * S, Y = (H / 2 - y) * S; i ? sh.lineTo(X, Y) : sh.moveTo(X, Y); });
-  const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.025, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2, curveSegments: 4 });
+  const D = 0.03, geo = new THREE.ExtrudeGeometry(sh, { depth: D, bevelEnabled: true, bevelThickness: 0.009, bevelSize: 0.008, bevelOffset: -0.004, bevelSegments: 5, curveSegments: 6 });
   const pos = geo.attributes.position, uv = geo.attributes.uv;
   for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / (W * S) + 0.5, pos.getY(i) / (H * S) + 0.5);
-  const front = std({ map: tex(Object.assign(document.createElement('canvas'), { width: W, height: H })), roughness: 1 });
-  const cv = front.map.image; cv.getContext('2d').drawImage(glove, 0, 0, W, H); front.map.needsUpdate = true;
-  const side = std({ color: 0xcdbfa6, roughness: 1 });
-  const m = new THREE.Mesh(geo, [front, side]); m.rotation.x = -Math.PI / 2; m.position.y = 0.004;
+  const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * H / W); const q = c.getContext('2d');
+  const stripe = 22; for (let y = 0; y < c.height; y += stripe) { q.fillStyle = (y / stripe) % 2 ? '#e8dcc2' : '#6a4426'; q.fillRect(0, y, 512, stripe); }
+  q.globalAlpha = 0.22; q.strokeStyle = '#2b1a0c'; q.lineWidth = 2; for (let x = 0; x < 512; x += 7) { q.beginPath(); q.moveTo(x, 0); q.lineTo(x, c.height); q.stroke(); }
+  q.globalAlpha = 1; const cy = c.height * 0.8; q.fillStyle = '#4a2f18'; q.fillRect(0, cy, 512, c.height - cy);
+  q.strokeStyle = '#2a1809'; q.lineWidth = 3; for (let x = 0; x < 512; x += 9) { q.beginPath(); q.moveTo(x, cy); q.lineTo(x, c.height); q.stroke(); }
+  const mat = std({ map: tex(c), roughness: 1 });
+  const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.y = 0.0;
   const g = new THREE.Group(); g.name = '울장갑'; g.add(m); return g;
 }
-// 수직형 마우스
+// 수직형(버티컬) 검정 마우스: 세워진 달걀 모양 몸통, 엄지 받침, 휠, 버튼 홈, 로고
 function mouse() {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), std({ color: 0x1c1c1f, roughness: 0.3, metalness: 0.15 })); m.scale.set(0.046, 0.04, 0.05); m.position.y = 0.04;
-  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#8f9096'; g.font = '700 64px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('glck', 128, 64);
-  const logo = new THREE.Mesh(new THREE.PlaneGeometry(0.036, 0.018), new THREE.MeshBasicMaterial({ map: tex(c), transparent: true })); logo.rotation.x = -Math.PI / 2; logo.position.y = 0.0795;
-  const grp = new THREE.Group(); grp.name = '마우스'; grp.add(m, logo); return grp;
+  const g = new THREE.Group(); g.name = '마우스';
+  const black = std({ color: 0x141416, roughness: 0.28, metalness: 0.1 }), dark = std({ color: 0x0a0a0b, roughness: 0.5 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 56, 40), black); body.scale.set(0.03, 0.05, 0.036); body.position.y = 0.05; body.rotation.z = -0.28; g.add(body);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.006, 40), dark); base.scale.z = 1.25; base.position.set(0.004, 0.003, 0); g.add(base);
+  const thumb = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), black); thumb.scale.set(0.014, 0.02, 0.026); thumb.position.set(-0.026, 0.034, 0.002); g.add(thumb);
+  const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.006, 20), std({ color: 0x555559, roughness: 0.5 })); wheel.rotation.x = Math.PI / 2; wheel.position.set(0.0, 0.085, 0.0); g.add(wheel);
+  const seam = new THREE.Mesh(new THREE.BoxGeometry(0.0015, 0.04, 0.072), dark); seam.position.set(-0.002, 0.06, 0); seam.rotation.z = -0.28; g.add(seam);
+  const lc = document.createElement('canvas'); lc.width = 256; lc.height = 128; const q = lc.getContext('2d'); q.fillStyle = '#9a9ba2'; q.font = '700 70px sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('glck', 128, 64);
+  const logo = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.015), new THREE.MeshBasicMaterial({ map: tex(lc), transparent: true })); logo.position.set(0.0, 0.042, 0.0365); g.add(logo);
+  return g;
 }
 
 const items = [
-  ['명상록', book('명상록', [98, 95, 415, 608], 0.034, 'left', 0xa3123c)],
-  ['도둑맞은집중력', book('도둑맞은집중력', [402, 118, 740, 605], 0.028, 'right', 0xf0861f)],
+  ['명상록', book('명상록', [98, 95, 415, 608], 0.034, 'left', 0x8a0f2f)],
+  ['도둑맞은집중력', book('도둑맞은집중력', [402, 118, 740, 605], 0.028, 'right', 0xe9791c)],
   ['단무지', danmuji()], ['보편타당한당신_팜플렛', pamphlet()], ['휴지', tissue()], ['수첩', notebook()], ['울장갑', gloveMesh()], ['마우스', mouse()],
 ];
 

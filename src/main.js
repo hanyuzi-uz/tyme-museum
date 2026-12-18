@@ -282,7 +282,7 @@ floor(0, 13, 8, 6, 'rock');
 floor(0, (16 + TUN_END) / 2, 5, TUN_END - 16, 'rock');
 ceiling(0, 0, 20, 20, HUB_H);
 function skyWindow(x, z, w, d, y) {   // 어두운 천장에 큰 창이 뚫려 있고, 그 너머로 진짜 하늘 + 햇빛이 쏟아짐
-  const HW = 3.6, HD = 3.0, OX = 1.0;               // 창 반폭, 반깊이, 중심 x 오프셋
+  const HW = 6.3, HD = 4.8, OX = 0.6;               // 창 반폭, 반깊이, 중심 x 오프셋
   const shape = new THREE.Shape(); shape.moveTo(-w / 2, -d / 2); shape.lineTo(w / 2, -d / 2); shape.lineTo(w / 2, d / 2); shape.lineTo(-w / 2, d / 2); shape.closePath();
   const hole = new THREE.Path(); hole.moveTo(OX - HW, -HD); hole.lineTo(OX + HW, -HD); hole.lineTo(OX + HW, HD); hole.lineTo(OX - HW, HD); hole.closePath(); shape.holes.push(hole);
   const slab = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshStandardMaterial({ color: 0x17181c, roughness: 1, side: THREE.DoubleSide }));
@@ -299,12 +299,13 @@ function skyWindow(x, z, w, d, y) {   // 어두운 천장에 큰 창이 뚫려 �
   for (let b = 0; b < 7; b++) { const bx = 150 + rn() * 1750, by = 250 + rn() * 1500, n = 16 + Math.floor(rn() * 12); for (let i = 0; i < n; i++) puff(bx + (rn() - 0.5) * 420, by + (rn() - 0.5) * 110, 60 + rn() * 110, 0.5 + rn() * 0.4); for (let i = 0; i < 8; i++) { const rg = g.createRadialGradient(bx + (rn() - 0.5) * 380, by + 60 + rn() * 40, 0, bx, by + 90, 120); rg.addColorStop(0, 'rgba(150,170,200,.18)'); rg.addColorStop(1, 'rgba(150,170,200,0)'); g.fillStyle = rg; g.fillRect(bx - 260, by, 520, 200); } }
   const sun = g.createRadialGradient(560, 520, 0, 560, 520, 760); sun.addColorStop(0, 'rgba(255,252,235,.95)'); sun.addColorStop(0.12, 'rgba(255,244,205,.6)'); sun.addColorStop(0.5, 'rgba(255,236,190,.12)'); sun.addColorStop(1, 'rgba(255,236,190,0)'); g.fillStyle = sun; g.fillRect(0, 0, 2048, 2048);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAXANISO;
-  const sky = new THREE.Mesh(new THREE.PlaneGeometry(44, 44), new THREE.MeshBasicMaterial({ map: t, fog: false, side: THREE.DoubleSide }));
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), new THREE.MeshBasicMaterial({ map: t, fog: false, side: THREE.DoubleSide }));
   sky.rotation.x = Math.PI / 2; sky.position.set(wx - 4, y + 14, z); world.add(sky);
   // 햇빛: 창에서 비스듬히 내려오는 조명 + 은은한 빛줄기
-  spot(wx - 4.5, y + 5.0, z - 3.0, wx + 1.0, 0, z + 0.6, 0xfff0d0, 650, Math.PI / 6.5, 0.6);
+  spot(wx - 5.5, y + 6.0, z - 2.0, wx + 3.0, 0, z + 0.6, 0xfff0d0, 520, Math.PI / 5, 0.75);
+  spot(wx - 2.0, y + 4.0, z + 1.0, wx + 1.0, 0, z, 0xfff6e0, 160, Math.PI / 3.2, 0.95);   // 창 전체에서 번지는 하늘빛
   const ac = document.createElement('canvas'); ac.width = 4; ac.height = 128; const ag = ac.getContext('2d'); const agr = ag.createLinearGradient(0, 0, 0, 128); agr.addColorStop(0, '#ffffff'); agr.addColorStop(1, '#000000'); ag.fillStyle = agr; ag.fillRect(0, 0, 4, 128);
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 2.6, y, 40, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0c8, alphaMap: new THREE.CanvasTexture(ac), transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 4.2, y, 40, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0c8, alphaMap: new THREE.CanvasTexture(ac), transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   beam.position.set(wx + 0.6, y / 2, z + 0.2); beam.rotation.z = 0.12; beam.rotation.x = -0.1; world.add(beam);
 }
 function skyCeiling(x, z, w, d, y) {   // 그림 속 하늘: 푸른 바탕 + 붓터치 흰 구름(분홍빛 섞임)
@@ -455,14 +456,17 @@ CONFIG.hall.panels.forEach((p, i) => {
   const face = CONFIG.hall.panels.find(p => p.name === '한유지'); const f = face && face.face;
   if (f) {
     const [nx, nz] = FACES[f], tx = nz, tz = -nx, gl2 = new GLTFLoader(), grp = new THREE.Group(); hubG.add(grp);
-    let left = ORDER.length;
-    ORDER.forEach((n, k) => gl2.load(encodeURI(`한유지 물건/${n}.glb`), g => {
-      const o = -1.4 + k * 0.4, obj = g.scene, bb = new THREE.Box3().setFromObject(obj), c = bb.getCenter(new THREE.Vector3());
-      obj.position.sub(new THREE.Vector3(c.x, bb.min.y, c.z));
-      const wrap = new THREE.Group(); wrap.add(obj);
-      wrap.position.set(nx * OBJ_D + tx * o, PED_H + 0.04, nz * OBJ_D + tz * o); wrap.rotation.y = Math.atan2(nx, nz); grp.add(wrap);
-      if (--left === 0 && placeholders[f]) { hubG.remove(placeholders[f]); delete placeholders[f]; }
-    }, undefined, e => console.warn('물건 로드 실패', n, e)));
+    Promise.all(ORDER.map(n => new Promise(res => gl2.load(encodeURI(`한유지 물건/${n}.glb`), g => res(g.scene), undefined, e => { console.warn('물건 로드 실패', n, e); res(null); })))).then(objs => {
+      const list = objs.filter(Boolean).map(obj => { const bb = new THREE.Box3().setFromObject(obj), c = bb.getCenter(new THREE.Vector3()); obj.position.sub(new THREE.Vector3(c.x, bb.min.y, c.z)); return { obj, w: bb.max.x - bb.min.x }; });
+      list.forEach(({ obj }) => obj.traverse(m => { if (m.isMesh) { const ms = Array.isArray(m.material) ? m.material : [m.material]; ms.forEach(t => { if (t.emissiveIntensity !== undefined) t.emissiveIntensity = 0.3; t.roughness = Math.max(t.roughness, 0.6); }); } }));   // 받침대 조명에 색이 바래지 않게
+      const total = list.reduce((a, b) => a + b.w, 0); let x = -total / 2;   // 간격 없이 딱 붙여서 한 줄로
+      for (const { obj, w } of list) {
+        const o = x + w / 2; x += w;
+        const wrap = new THREE.Group(); wrap.add(obj);
+        wrap.position.set(nx * OBJ_D + tx * o, PED_H + 0.04, nz * OBJ_D + tz * o); wrap.rotation.y = Math.atan2(nx, nz); grp.add(wrap);
+      }
+      if (placeholders[f]) { hubG.remove(placeholders[f]); delete placeholders[f]; }
+    });
   }
 }
 // 한유지 방 한가운데: 검은색·검회색 종이를 오려 겹쳐 붙인 2D 나무 (종이 질감, 3겹)
@@ -504,7 +508,7 @@ CONFIG.hall.panels.forEach((p, i) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(W, W), new THREE.MeshStandardMaterial({ map: t, bumpMap: bump, bumpScale: 2.2, alphaTest: 0.5, roughness: 1, metalness: 0, emissive: em, emissiveMap: t, emissiveIntensity: 0.9, side: THREE.DoubleSide }));
     m.position.set(0, W / 2, dz); group.add(m);
   });
-  group.rotation.y = -Math.PI / 2; group.position.set(cx + 1.0, 0, cz + 0.6); world.add(group);
+  group.rotation.y = -Math.PI / 2; group.position.set(cx + 3.6, 0, cz + 0.6); world.add(group);
   addCollider(group.position.x - 0.5, group.position.x + 0.5, group.position.z + 0.15 - 0.5, group.position.z + 0.15 + 0.5);
   spot(cx - 3.5, rb.h - 0.6, cz + 0.6, cx + 1, 3.2, cz + 0.6, 0xf4f1ea, 420, Math.PI / 4, 0.8);      // 나무를 비추는 빛 (종이 결이 보이게)
 }
@@ -589,7 +593,7 @@ for (const [k, r] of Object.entries(RB)) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
   const tones = ['#9a9da3', '#7d8086', '#63666c'];
-  const spots = [[6.1, -2.6, 3.2, 0.4], [5.9, 2.4, 2.8, -0.6]];   // x, z(방 중심 기준), 폭, 회전
+  const spots = [[6.7, -2.4, 3.0, 0.4], [6.6, 2.5, 2.6, -0.6]];   // x, z(방 중심 기준), 폭, 회전
   const cx = (rb.x1 + rb.x2) / 2, cz = (rb.z1 + rb.z2) / 2;
   spots.forEach(([dx, dz, w, rot], k) => {
     tones.forEach((col, i) => {
@@ -931,7 +935,7 @@ function updateHint(dt) {
 
 // 입장 화면
 $('ov-title').textContent = CONFIG.title; $('ov-sub').textContent = CONFIG.subtitle;
-$('ov-controls').innerHTML = CONFIG.controls.map(r => `<li>${r.wasd ? '<span class="keys wasd"><kbd>W</kbd><span class="r"><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></span>' : `<span class="keys">${r.keys.map(k => `<kbd>${k}</kbd>`).join('')}</span>`}<span class="kt">${r.text}</span></li>`).join('');
+$('ov-controls').innerHTML = CONFIG.controls.map(r => `<li>${r.wasd ? '<span class="keys wasd"><span class="r w"><kbd>W</kbd></span><span class="r"><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></span>' : `<span class="keys">${r.keys.map(k => `<kbd>${k}</kbd>`).join('')}</span>`}<span class="kt">${r.text}</span></li>`).join('');
 let started = false;
 function startGame() {
   started = true; mode = 'wall'; camera.position.set(0, EYE, START_Z); camera.rotation.set(0, 0, 0);
@@ -939,7 +943,12 @@ function startGame() {
 }
 $('enter').addEventListener('click', () => {
   initAudio(); if (actx && actx.state === 'suspended') actx.resume();
-  if (!started) startGame(); else if (mode === 'free') controls.lock(); else $('overlay').style.display = 'none';
+  const b = $('enter'); if (b.classList.contains('tear')) return;
+  b.classList.add('tear');                                   // 점선을 따라 티켓이 찢어지는 연출 후 입장
+  setTimeout(() => {
+    b.classList.remove('tear');
+    if (!started) startGame(); else if (mode === 'free') controls.lock(); else $('overlay').style.display = 'none';
+  }, 520);
 });
 controls.addEventListener('lock', () => {
   $('overlay').style.display = 'none'; $('cross').style.display = 'block'; $('status').style.display = 'block'; $('map-btn').style.display = 'flex';
@@ -952,7 +961,7 @@ controls.addEventListener('unlock', () => {
   if (mode !== 'free') return;
   if (modalOpen) closeModal();
   $('cross').style.display = 'none'; $('status').style.display = 'none'; $('hint').style.opacity = 0;
-  $('enter').textContent = '계속하기'; $('ov-note').textContent = 'ESC로 일시정지되었습니다';
+  $('enter-t').textContent = '계속하기'; $('ov-note').textContent = 'ESC로 일시정지되었습니다';
   $('overlay').style.display = 'flex';
 });
 
@@ -1006,7 +1015,8 @@ let settingsOpen = false, lightScale = 1;
 scene.traverse(o => { if (o.isLight) o.userData.baseI = o.intensity; });
 function applySettings() {
   $('c').style.filter = `brightness(${SET.bright / 100})`;
-  lightScale = SET.light / 100; scene.traverse(o => { if (o.isLight && o.userData.baseI !== undefined) o.intensity = o.userData.baseI * lightScale; });
+  lightScale = SET.light / 100;
+  { const want = lightScale > 1.001 ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping; if (renderer.toneMapping !== want) renderer.toneMapping = want; renderer.toneMappingExposure = lightScale > 1.001 ? 1.0 + (lightScale - 1) * 0.35 : 1; }   // 밝게 올려도 작품·물건이 하얗게 날아가지 않게 scene.traverse(o => { if (o.isLight && o.userData.baseI !== undefined) o.intensity = o.userData.baseI * lightScale; });
   soundOn = !SET.mute; if (masterGain) masterGain.gain.value = soundOn ? SET.vol / 100 : 0; if (bgmEl) bgmEl.volume = soundOn ? 0.7 * SET.vol / 100 : 0;
   $('set-bright').value = SET.bright; $('set-light').value = SET.light; $('set-vol').value = SET.vol; $('set-mute').checked = SET.mute;
   $('v-bright').textContent = SET.bright + '%'; $('v-light').textContent = SET.light + '%'; $('v-vol').textContent = SET.vol + '%';

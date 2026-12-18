@@ -18,8 +18,13 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 #overlay .keys { display: flex; gap: 6px; justify-content: flex-end; }
 kbd { display: inline-block; min-width: 18px; padding: 6px 11px; background: #2a2b31; color: #f1efe9; border: 1px solid #8d8e98; border-bottom-width: 4px; border-radius: 7px; font: 700 14px/1 inherit; font-family: inherit; text-align: center; }
 #overlay .small, .small { font-size: 12px; color: #77756f; }
-#enter { padding: 12px 44px; background: none; color: #e8e6e1; border: 1px solid #b9b5aa; letter-spacing: .2em; font-size: 16px; font-weight: 700; cursor: pointer; font-family: inherit; }
-#enter:hover { background: #e8e6e1; color: #050506; }
+#enter { display: flex; padding: 0; background: none; border: 0; color: #e8e6e1; cursor: pointer; font-family: inherit; margin: 8px 0; }
+#enter .tk { position: relative; display: block; line-height: 0; transition: transform .55s cubic-bezier(.5,0,.3,1), opacity .55s; }
+#enter .tk-l { transform-origin: 100% 100%; } #enter .tk-r { transform-origin: 0 100%; }
+#enter b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; line-height: 1; letter-spacing: .3em; font-size: 18px; font-weight: 700; }
+#enter:hover svg { stroke: #fff; } #enter:hover b { color: #fff; }
+#enter.tear .tk-l { transform: translate(-26px, 10px) rotate(-12deg); opacity: 0; }
+#enter.tear .tk-r { transform: translate(18px, 6px) rotate(5deg); opacity: 0; }
 
 #mobile { position: fixed; inset: 0; z-index: 30; display: none; flex-direction: column; align-items: center; justify-content: center;
   background: #050506; text-align: center; padding: 24px; gap: 8px; }
@@ -60,7 +65,7 @@ body.is-mobile #overlay { display: none; }
 #set-box input[type=range] { display: block; width: 100%; margin-top: 8px; accent-color: #d7d3c8; }
 #set-box .chk { display: flex; align-items: center; gap: 8px; }
 #set-box p { margin: 6px 0 0; font-size: 12px; color: #8d8b84; }
-#overlay .keys.wasd { flex-direction: column; align-items: flex-end; gap: 6px; }
+#overlay .keys.wasd { flex-direction: column; align-items: flex-end; padding-right: 0; gap: 6px; }
 #overlay .keys.wasd .r { display: flex; gap: 6px; }
 #map { position: fixed; right: 16px; top: 92px; z-index: 24; display: none; width: 330px; padding: 5px; background: rgba(10,10,12,.88); border: 1px solid #b9b5aa; cursor: crosshair; }
 #map.big { display: block; }
@@ -69,3 +74,4 @@ body.is-mobile #overlay { display: none; }
 #map-wrap { position: relative; line-height: 0; }
 #map-wrap canvas { width: 100%; height: auto; display: block; }
 #map-me { position: absolute; left: 0; top: 0; }
+#overlay .keys.wasd .r.w { margin-right: 47px; }
