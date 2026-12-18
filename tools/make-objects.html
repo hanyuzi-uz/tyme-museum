@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>한유지 물건 3D 만들기</title>
+<style>body{margin:0;background:#222;color:#ddd;font-family:sans-serif} #log{position:fixed;left:8px;top:8px;font-size:12px;white-space:pre}</style>
+<script type="importmap">{ "imports": { "three": "../lib/three.module.js", "three/addons/": "../lib/addons/" } }</script>
+</head><body><div id="log"></div><canvas id="c"></canvas>
+<script type="module">
+// 사진(원본사진.jpg) 한 장에서 물건 8개를 단순한 3D 모델로 만들어 GLB로 저장하는 도구 (로컬 저장 서버 필요)
+import * as THREE from 'three';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+const S = 0.000439;                         // 사진 1픽셀 = 약 0.44mm (책 세로 22.5cm 기준)
+const log = t => { document.getElementById('log').textContent += t + '\n'; };
+const photo = await new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = j; i.src = '../한유지 물건/원본사진.jpg'; });
+const glove = await new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = j; i.src = './glove.png'; });
+const gloveJ = await (await fetch('./glove.json')).json();
+
+function crop(x0, y0, x1, y1, flipX = false) {
+  const c = document.createElement('canvas'); c.width = x1 - x0; c.height = y1 - y0; const g = c.getContext('2d');
+  g.drawImage(photo, x0, y0, x1 - x0, y1 - y0, 0, 0, c.width, c.height); return c;
+}
+const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+const std = (o = {}) => new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0, ...o });
+const avg = (x0, y0, x1, y1) => { const c = crop(x0, y0, x1, y1), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let r = 0, g = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; } return new THREE.Color(r / n / 255, g / n / 255, b / n / 255).convertSRGBToLinear(); };
+
+// 책: 위쪽 면 = 사진 속 표지, 아래 = 표지 반복, 책등 한쪽 · 나머지 세 면은 종이 단면색
+function book(name, box, thick, spineSide, spineCol, pageCol = 0xe9e2cf) {
+  const [x0, y0, x1, y1] = box, w = (x1 - x0) * S, d = (y1 - y0) * S, cover = tex(crop(...box));
+  const mats = [0, 1, 2, 3, 4, 5].map(i => std({ color: pageCol, roughness: 0.9 }));
+  mats[spineSide === 'left' ? 1 : 0] = std({ color: spineCol, roughness: 0.6 });
+  mats[2] = std({ map: cover, roughness: 0.55 }); mats[3] = std({ map: cover, roughness: 0.55 });
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, thick, d), mats); m.position.y = thick / 2; m.name = name;
+  const g = new THREE.Group(); g.name = name; g.add(m); return g;
+}
+// 단무지 포장 용기 2개
+function danmuji() {
+  const g = new THREE.Group(); g.name = '단무지';
+  const boxes = [[728, 165, 906, 350], [728, 380, 906, 565]];
+  boxes.forEach((b, i) => {
+    const w = (b[2] - b[0]) * S, d = (b[3] - b[1]) * S, h = 0.028, top = tex(crop(...b));
+    const side = std({ color: 0xe8b52c, roughness: 0.25, transparent: true, opacity: 0.88 });
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [side, side, std({ map: top, roughness: 0.2, transparent: true, opacity: 0.92 }), side, side, side]);
+    m.position.set(0, h / 2, (i === 0 ? -1 : 1) * (d / 2 + 0.006)); g.add(m);
+  });
+  return g;
+}
+// 전시 팜플렛(얇은 종이)
+function pamphlet() {
+  const b = [893, 165, 1128, 598], w = (b[2] - b[0]) * S, d = (b[3] - b[1]) * S, t = 0.003, paper = std({ color: 0xa9e6a0, roughness: 0.9 });
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, t, d), [paper, paper, std({ map: tex(crop(...b)), roughness: 0.8 }), paper, paper, paper]); m.position.y = t / 2;
+  const g = new THREE.Group(); g.name = '보편타당한당신_팜플렛'; g.add(m); return g;
+}
+// 원통형 휴지: 몸통 하늘색, 한쪽 끝 면에 노란 스마일
+function tissue() {
+  const r = 175 * S / 2, len = 390 * S, col = avg(1150, 300, 1250, 520);
+  const smile = document.createElement('canvas'); smile.width = smile.height = 512; const g = smile.getContext('2d');
+  g.fillStyle = '#' + col.clone().convertLinearToSRGB().getHexString(); g.fillRect(0, 0, 512, 512);
+  g.strokeStyle = '#f6c915'; g.fillStyle = '#f6c915'; g.lineCap = 'round'; g.lineWidth = 22;
+  g.beginPath(); g.arc(256, 256, 150, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+  g.beginPath(); g.arc(196, 205, 20, 0, 6.3); g.fill(); g.beginPath(); g.arc(316, 205, 20, 0, 6.3); g.fill();
+  const plain = document.createElement('canvas'); plain.width = plain.height = 64; const pg = plain.getContext('2d'); pg.fillStyle = '#' + col.clone().convertLinearToSRGB().getHexString(); pg.fillRect(0, 0, 64, 64);
+  const body = std({ color: col, roughness: 0.4 });
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 48), [body, std({ map: tex(plain), roughness: 0.4 }), std({ map: tex(smile), roughness: 0.4 })]);
+  m.rotation.x = Math.PI / 2; m.position.y = r; const grp = new THREE.Group(); grp.name = '휴지'; grp.add(m); return grp;
+}
+// 폭신한 남색 점박이 수첩
+function notebook() {
+  const b = [1235, 210, 1560, 565], w = (b[2] - b[0]) * S, d = (b[3] - b[1]) * S, t = 0.022, navy = std({ color: avg(1300, 330, 1340, 420), roughness: 0.95 });
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, t, d), [navy, navy, std({ map: tex(crop(...b)), roughness: 0.95 }), navy, navy, navy]); m.position.y = t / 2;
+  const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.004, 24), std({ color: 0xf2efe6, roughness: 0.5 })); btn.position.set((1483 - (b[0] + b[2]) / 2) * S, t + 0.002, (385 - (b[1] + b[3]) / 2) * S);
+  const g = new THREE.Group(); g.name = '수첩'; g.add(m, btn); return g;
+}
+// 울 장갑: 사진에서 오려낸 윤곽을 두께 2.5cm로 밀어낸 판
+function gloveMesh() {
+  const W = gloveJ.w, H = gloveJ.h, sh = new THREE.Shape();
+  gloveJ.pts.forEach(([x, y], i) => { const X = (x - W / 2) * S, Y = (H / 2 - y) * S; i ? sh.lineTo(X, Y) : sh.moveTo(X, Y); });
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.025, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2, curveSegments: 4 });
+  const pos = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / (W * S) + 0.5, pos.getY(i) / (H * S) + 0.5);
+  const front = std({ map: tex(Object.assign(document.createElement('canvas'), { width: W, height: H })), roughness: 1 });
+  const cv = front.map.image; cv.getContext('2d').drawImage(glove, 0, 0, W, H); front.map.needsUpdate = true;
+  const side = std({ color: 0xcdbfa6, roughness: 1 });
+  const m = new THREE.Mesh(geo, [front, side]); m.rotation.x = -Math.PI / 2; m.position.y = 0.004;
+  const g = new THREE.Group(); g.name = '울장갑'; g.add(m); return g;
+}
+// 수직형 마우스
+function mouse() {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), std({ color: 0x1c1c1f, roughness: 0.3, metalness: 0.15 })); m.scale.set(0.046, 0.04, 0.05); m.position.y = 0.04;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#8f9096'; g.font = '700 64px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('glck', 128, 64);
+  const logo = new THREE.Mesh(new THREE.PlaneGeometry(0.036, 0.018), new THREE.MeshBasicMaterial({ map: tex(c), transparent: true })); logo.rotation.x = -Math.PI / 2; logo.position.y = 0.0795;
+  const grp = new THREE.Group(); grp.name = '마우스'; grp.add(m, logo); return grp;
+}
+
+const items = [
+  ['명상록', book('명상록', [98, 95, 415, 608], 0.034, 'left', 0xa3123c)],
+  ['도둑맞은집중력', book('도둑맞은집중력', [402, 118, 740, 605], 0.028, 'right', 0xf0861f)],
+  ['단무지', danmuji()], ['보편타당한당신_팜플렛', pamphlet()], ['휴지', tissue()], ['수첩', notebook()], ['울장갑', gloveMesh()], ['마우스', mouse()],
+];
+
+// 미리보기: 한 줄로 늘어놓고 렌더
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(innerWidth, innerHeight); const scene = new THREE.Scene(); scene.background = new THREE.Color(0xcfc9bd);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x777777, 1.4)); const dl = new THREE.DirectionalLight(0xffffff, 1.8); dl.position.set(0.4, 1, 0.5); scene.add(dl);
+let x = 0; const row = new THREE.Group(); scene.add(row);
+const copies = items.map(([n, o]) => o.clone());   // 미리보기용 복제 (원본은 저장용)
+items.forEach(([n, o], i) => { const b = new THREE.Box3().setFromObject(o), w = b.max.x - b.min.x; const cp = o.clone(); cp.position.x = x + w / 2 - 0; x += w + 0.03; row.add(cp); });
+row.position.x = -x / 2;
+const cam = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.01, 10); cam.position.set(0, 0.95, 0.95); cam.lookAt(0, 0, 0);
+renderer.render(scene, cam);
+
+// 저장
+const exporter = new GLTFExporter();
+const save = (name, obj) => new Promise((res, rej) => exporter.parse(obj, async buf => {
+  const r = await fetch('/save?name=' + encodeURIComponent(name + '.glb'), { method: 'POST', body: buf }); r.ok ? res(buf.byteLength) : rej(r.status);
+}, rej, { binary: true }));
+for (const [name, obj] of items) { try { const n = await save(name, obj); log(name + '.glb  ' + Math.round(n / 1024) + 'KB'); } catch (e) { log(name + ' 실패 ' + e); } }
+log('끝');
+window.__done = true;
+</script></body></html>

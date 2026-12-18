@@ -25,8 +25,15 @@
   <p class="small" id="ov-note">PC 크롬/엣지 권장 · 소리가 나옵니다</p>
 </div>
 
-<button id="map-btn" type="button" title="지도 (Tab)"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#e8e6e1" stroke-width="1.8" stroke-linejoin="round"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg></button>
-<div id="map"><div id="map-hint">지도를 클릭하면 그 위치로 이동 · 닫기: Tab</div><div id="map-wrap"><canvas id="map-base"></canvas><canvas id="map-me"></canvas></div></div>
+<button id="map-btn" type="button" title="지도 (M)"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#e8e6e1" stroke-width="1.8" stroke-linejoin="round"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg><small>지도 · M</small></button>
+<button id="set-btn" type="button" title="설정 (O)"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#e8e6e1" stroke-width="1.8" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg><small>설정 · O</small></button>
+<div id="settings"><div id="set-box"><div id="set-title">설정</div>
+<label>화면 밝기 <b id="v-bright">100%</b><input type="range" id="set-bright" min="50" max="150" step="5"></label>
+<label>조명 밝기 <b id="v-light">100%</b><input type="range" id="set-light" min="40" max="160" step="5"></label>
+<label>음량 <b id="v-vol">50%</b><input type="range" id="set-vol" min="0" max="100" step="5"></label>
+<label class="chk"><input type="checkbox" id="set-mute"> 소리 끄기</label>
+<p>O 키를 다시 누르거나 바깥을 누르면 닫힙니다</p></div></div>
+<div id="map"><div id="map-hint">지도를 클릭하면 그 위치로 이동 · 닫기: M</div><div id="map-wrap"><canvas id="map-base"></canvas><canvas id="map-me"></canvas></div></div>
 
 <div id="ctx"><div id="ctx-box"><div id="ctx-title">어디로 갈까요?</div><div id="ctx-list"></div><div class="small">바깥을 클릭하거나 우클릭하면 닫힙니다</div></div></div>
 
