@@ -76,17 +76,33 @@ function pamphlet() {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, t, d), [paper, paper, std({ map: tex(cv), roughness: 0.8, emissive: 0x303030 }), paper, paper, paper]); m.position.y = t / 2;
   const grp = new THREE.Group(); grp.name = '보편타당한당신_팜플렛'; grp.add(m); return grp;
 }
-// 원통형 휴지: 파란 몸통, 한쪽 끝 면에 노란 스마일
+// 원통형 휴지: 하늘색 종이 라벨 (고용노동부 · 서울과기대 · Smile Day · 노란 스마일 · 위생용품 화장지 60매)
 function tissue() {
-  const r = 0.039, len = 0.17, blue = '#2f86d8';
-  const sm = document.createElement('canvas'); sm.width = sm.height = 512; const g = sm.getContext('2d');
-  g.fillStyle = blue; g.fillRect(0, 0, 512, 512); g.strokeStyle = '#f6c915'; g.fillStyle = '#f6c915'; g.lineCap = 'round'; g.lineWidth = 24;
-  g.beginPath(); g.arc(256, 270, 150, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
-  g.beginPath(); g.arc(196, 205, 22, 0, 6.3); g.fill(); g.beginPath(); g.arc(316, 205, 22, 0, 6.3); g.fill();
-  const pl = document.createElement('canvas'); pl.width = pl.height = 64; pl.getContext('2d').fillStyle = blue; pl.getContext('2d').fillRect(0, 0, 64, 64);
-  const body = std({ color: lin(blue), roughness: 0.35 });
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 48), [body, std({ map: tex(pl), roughness: 0.4 }), std({ map: tex(sm), roughness: 0.4 })]);
-  m.rotation.x = Math.PI / 2; m.rotation.z = Math.PI; m.position.y = r; const grp = new THREE.Group(); grp.name = '휴지'; grp.add(m); return grp;
+  const r = 0.039, len = 0.17, blue = '#74b8ea', K = '"Malgun Gothic","Noto Sans KR",sans-serif';
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 720; const g = c.getContext('2d');
+  g.fillStyle = blue; g.fillRect(0, 0, 1024, 720);
+  const cx = 512; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#10161c';
+  // 고용노동부 + 태극 로고
+  g.beginPath(); g.arc(cx - 78, 74, 24, 0, 6.3); g.fillStyle = '#0f1418'; g.fill(); g.fillStyle = blue; g.beginPath(); g.arc(cx - 66, 66, 13, 0, 6.3); g.fill();
+  g.fillStyle = '#10161c'; g.font = `700 25px ${K}`; g.textAlign = 'left'; g.fillText('고용노동부', cx - 44, 74);
+  // 서울과학기술대학교 대학일자리플러스센터
+  g.beginPath(); g.arc(cx - 118, 138, 21, 0, 6.3); g.lineWidth = 3; g.strokeStyle = '#10161c'; g.stroke(); g.fillRect(cx - 124, 126, 12, 24); g.fillRect(cx - 130, 132, 24, 12);
+  g.font = `700 17px ${K}`; g.fillText('서울과학기술대학교', cx - 88, 130); g.fillText('대학일자리플러스센터', cx - 88, 153);
+  // Smile Day
+  g.textAlign = 'center'; g.fillStyle = '#ffffff'; g.font = `italic 400 44px "Segoe Print","Comic Sans MS",cursive`; g.fillText('Smile Day', cx, 240);
+  // 노란 스마일
+  const sy = 470, sr = 142; const sg = g.createRadialGradient(cx - 30, sy - 40, 10, cx, sy, sr); sg.addColorStop(0, '#f6c431'); sg.addColorStop(1, '#e8a91c');
+  g.fillStyle = sg; g.beginPath(); g.ellipse(cx, sy, sr, sr * 1.04, 0, 0, 6.3); g.fill();
+  g.fillStyle = '#10161c'; g.beginPath(); g.ellipse(cx - 44, sy - 62, 9, 13, 0, 0, 6.3); g.fill(); g.beginPath(); g.ellipse(cx + 44, sy - 62, 9, 13, 0, 0, 6.3); g.fill();
+  g.strokeStyle = '#10161c'; g.lineWidth = 8; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx - 104, sy - 6); g.quadraticCurveTo(cx, sy + 110, cx + 104, sy - 6); g.stroke();
+  // 위생용품 | 화장지 60매
+  g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.strokeRect(cx - 82, 674, 54, 22); g.fillStyle = '#ffffff'; g.font = `400 13px ${K}`; g.textAlign = 'center'; g.fillText('위생용품', cx - 55, 686);
+  g.textAlign = 'left'; g.fillText('화장지 60매', cx - 20, 686);
+  const side = tex(c); side.wrapS = THREE.RepeatWrapping; side.offset.x = 0.5; side.center.set(0, 0);
+  const plain = document.createElement('canvas'); plain.width = plain.height = 64; plain.getContext('2d').fillStyle = blue; plain.getContext('2d').fillRect(0, 0, 64, 64);
+  const cap = std({ map: tex(plain), roughness: 0.4 });
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 64), [std({ map: side, roughness: 0.45 }), cap, cap]);
+  m.rotation.x = -Math.PI / 2; m.position.y = r; const grp = new THREE.Group(); grp.name = '휴지'; grp.add(m); return grp;
 }
 // 폭신한 남색 점박이 수첩 (사진 무늬 + 폭신한 모서리)
 function notebook() {

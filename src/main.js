@@ -341,13 +341,13 @@ function spot(x, y, z, tx, ty, tz, color, intensity, angle, pen = 0.6, dist = 0)
 const hallMain = spot(0, 9.6, 0, 0, 0.9, 0, 0xfff3e0, 1100, Math.PI / 6, 0.85);
 const FACES = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
 // 전시실 입구 위: 테마 색이 홀로 새어 나옴
-point(-8.8, 3.4, -5, CONFIG.rooms.A.light, 40, 8);
-point(8.8, 3.4, -5, CONFIG.rooms.B.light, 40, 8);
+point(-8.8, 3.4, -5, CONFIG.rooms.A.light, 40, 4.6);   // 문 앞 빛: 도달 거리를 줄여 옆방(박민호)으로 새지 않게
+point(8.8, 3.4, -5, CONFIG.rooms.B.light, 40, 4.6);   // (한유지 문빛이 장태원 방으로 새지 않게)
 const flickerA = [];   // 권은영 방(A) 조명: 불안하게 깜빡이고 흔들림
 // 전시실 안: 약한 테마색 + 작품마다 좁은 스포트(빛이 작품 쪽으로 모임)
 for (const [k, r] of Object.entries(RB)) {
   const rc = CONFIG.rooms[k], east = r.far === 'E', cz = (r.z1 + r.z2) / 2, n = Math.max(1, rc.works.length);
-  { const rp = point((r.x1 + r.x2) / 2, (r.h || ROOM_H) - 0.9, cz, rc.light, rc.lightI * 0.4, 16); if (k === 'A') flickerA.push({ l: rp, I: rp.intensity, home: rp.position.clone(), sway: 0.3 }); }
+  { const rp = point((r.x1 + r.x2) / 2, (r.h || ROOM_H) - 0.9, cz, rc.light, rc.lightI * 0.6, (r.z2 - r.z1) / 2 + 0.3); if (k === 'A') flickerA.push({ l: rp, I: rp.intensity, home: rp.position.clone(), sway: 0.3 }); }
   const wx = east ? r.x2 - T / 2 : r.x1 + T / 2;
   for (let i = 0; i < n; i++) {
     const zc = n === 1 ? cz : cz + (i === 0 ? -2.5 : 2.5);
@@ -463,7 +463,8 @@ function placeShelf(person, dir, ORDER, K, flat) {
         if (!m.isMesh) return;
         const conv = t => {
           if (t.map) { const b = new THREE.MeshBasicMaterial({ map: t.map, color: 0xffffff, transparent: t.transparent, opacity: t.opacity, side: t.side, toneMapped: false }); return b; }
-          t.emissive = t.color.clone().multiplyScalar(0.7); t.emissiveIntensity = 1; t.roughness = Math.max(t.roughness, 0.7); t.metalness = 0; t.toneMapped = false; return t;
+          if (t.color.r + t.color.g + t.color.b < 0.12) { t.emissive = new THREE.Color(0x1a1a1d); t.emissiveIntensity = 1; t.toneMapped = false; return t; }   // 검정은 입체감이 남도록
+          return new THREE.MeshBasicMaterial({ color: t.color, transparent: t.transparent, opacity: t.opacity, side: t.side, toneMapped: false });   // 단색 물건도 조명에 하얗게 날아가지 않게
         };
         m.material = Array.isArray(m.material) ? m.material.map(conv) : conv(m.material);
         m.userData.kind = 'shelf'; m.userData.shelf = shelfInfo; pickables.push(m);
@@ -479,7 +480,7 @@ function placeShelf(person, dir, ORDER, K, flat) {
   }
 }
 placeShelf('한유지', '한유지 물건', ['명상록', '도둑맞은집중력', '단무지', '보편타당한당신_팜플렛', '휴지', '수첩', '울장갑', '마우스'], 1.6, false);
-placeShelf('장태원', '장태원 물건', ['코카콜라제로라벨', '펜뚜껑_분홍', '이음카드', '리필심', '카누스틱', '펜뚜껑_하늘', '하트책갈피', '펜뚜껑_보라', '플래너'], 2.0, true);
+placeShelf('장태원', '장태원 물건', ['코카콜라제로라벨', '펜뚜껑_분홍', '이음카드', '리필심', '카누스틱', '펜뚜껑_하늘', '하트책갈피', '펜뚜껑_보라', '플래너'], 3.0, true);
 // 받침대 위 물건 클릭 → 항공(위에서 내려다보기) 시점. 눈에 안 보이는 큰 클릭 영역을 줄 전체에 둠
 for (const p of CONFIG.hall.panels) {
   const [nx, nz] = FACES[p.face];
@@ -972,7 +973,7 @@ function updateHint(dt) {
 
 // 입장 화면
 $('ov-title').textContent = CONFIG.title; $('ov-sub').textContent = CONFIG.subtitle;
-$('ov-controls').innerHTML = CONFIG.controls.map(r => `<li>${r.wasd ? '<span class="keys wasd"><span class="r w"><kbd>W</kbd></span><span class="r"><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></span>' : `<span class="keys">${r.keys.map(k => `<kbd>${k}</kbd>`).join('')}</span>`}<span class="kt">${r.text}</span></li>`).join('');
+$('ov-controls').innerHTML = CONFIG.controls.map(r => `<li>${r.wasd ? '<span class="keys"><span class="cl"><span class="r w"><kbd>W</kbd></span><span class="r"><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></span><span class="or">또는</span><span class="cl"><span class="r w"><kbd>↑</kbd></span><span class="r"><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span></span></span>' : `<span class="keys">${r.keys.map(k => `<kbd>${k}</kbd>`).join('')}</span>`}<span class="kt">${r.text}</span></li>`).join('');
 let started = false;
 function startGame() {
   started = true; mode = 'wall'; camera.position.set(0, EYE, START_Z); camera.rotation.set(0, 0, 0);

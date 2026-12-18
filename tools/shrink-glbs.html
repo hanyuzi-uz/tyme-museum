@@ -1,0 +1,20 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>shrink</title>
+<script type="importmap">{ "imports": { "three": "../lib/three.module.js", "three/addons/": "../lib/addons/" } }</script></head><body><pre id="l"></pre>
+<script type="module">
+// 스캔 GLB의 큰 텍스처를 줄여(최대 768px, JPEG) 로딩을 빠르게 다시 저장하는 도구 (저장 서버: tools 폴더 밖 savesrv)
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+const q = new URLSearchParams(location.search), dir = q.get('d'), names = q.get('n').split(','), MAX = +(q.get('max') || 768);
+const log = t => l.textContent += t + '\n';
+for (const n of names) {
+  const g = await new GLTFLoader().loadAsync(encodeURI(`../${dir}/${n}.glb`)); const done = new Set();
+  g.scene.traverse(o => { if (!o.isMesh) return; for (const m of [].concat(o.material)) for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) {
+    const t = m[k]; if (!t || done.has(t) || !t.image) continue; done.add(t);
+    const w = t.image.width, h = t.image.height, s = Math.min(1, MAX / Math.max(w, h)); if (s >= 1) continue;
+    const c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s); c.getContext('2d').drawImage(t.image, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true;
+  } });
+  const buf = await new Promise((res, rej) => new GLTFExporter().parse(g.scene, res, rej, { binary: true, maxTextureSize: MAX }));
+  const r = await fetch('/save2?dir=' + encodeURIComponent(dir) + '&name=' + encodeURIComponent(n + '.glb'), { method: 'POST', body: buf });
+  log(n + ' -> ' + Math.round(buf.byteLength / 1024) + 'KB ' + r.status);
+}
+log('끝');
+</script></body></html>

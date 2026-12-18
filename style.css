@@ -14,7 +14,7 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 #overlay h1 { margin: 0; font-weight: 700; letter-spacing: .12em; font-size: 34px; }
 #overlay p { margin: 0; color: #a9a69d; font-size: 15px; }
 #overlay ul { list-style: none; padding: 0; margin: 14px 0 10px; color: #e4e1d8; font-size: 16px; display: grid; gap: 10px; }
-#overlay li { display: grid; grid-template-columns: 230px 1fr; align-items: center; text-align: left; column-gap: 20px; }
+#overlay li { display: grid; grid-template-columns: 300px 1fr; align-items: center; text-align: left; column-gap: 20px; }
 #overlay .keys { display: flex; gap: 6px; justify-content: flex-end; }
 kbd { display: inline-block; min-width: 18px; padding: 6px 11px; background: #2a2b31; color: #f1efe9; border: 1px solid #8d8e98; border-bottom-width: 4px; border-radius: 7px; font: 700 14px/1 inherit; font-family: inherit; text-align: center; }
 #overlay .small, .small { font-size: 12px; color: #77756f; }
@@ -75,3 +75,8 @@ body.is-mobile #overlay { display: none; }
 #map-wrap canvas { width: 100%; height: auto; display: block; }
 #map-me { position: absolute; left: 0; top: 0; }
 #overlay .keys.wasd .r.w { margin-right: 47px; }
+
+#overlay .keys { align-items: center; }
+#overlay .cl { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+#overlay .cl .r { display: flex; gap: 6px; } #overlay .cl .r.w { margin-right: 47px; }
+#overlay .or { margin: 0 10px; color: #8d8b84; font-size: 13px; }
