@@ -162,6 +162,11 @@ function cardTexture(wm, hm, paras, o = {}) {
   if (o.border) { g.strokeStyle = o.border; g.lineWidth = 3; g.strokeRect(5, 5, c.width - 10, c.height - 10); }
   g.textBaseline = 'top'; g.textAlign = o.align || 'center';
   const padX = o.padX ?? 40; let y = o.pad ?? 28; const maxW = c.width - padX * 2;
+  if (o.vcenter) {   // 내용 전체 높이를 먼저 재서 위·아래 여백을 똑같이
+    let tot = 0;
+    for (const p of paras) { g.font = `${(p.weight || 400) >= 500 ? 700 : 400} ${p.size}px ${FONT}`; tot += (p.balance ? balancedLines(g, p.text, maxW) : wrapLines(g, p.text, maxW)).length * p.size * 1.38 + (p.gap ?? 6); }
+    tot -= paras[paras.length - 1].gap ?? 6; y = (c.height - tot) / 2;
+  }
   for (const p of paras) {
     g.font = `${(p.weight || 400) >= 500 ? 700 : 400} ${p.size}px ${FONT}`;
     g.fillStyle = p.color || '#e8e6e1';
@@ -742,12 +747,12 @@ for (let i = 0; i < N; i++) {
   ph.position.set(0, 2.15, z); world.add(ph);
   const cap = captions[i + 1] || '활동 설명 준비 중';
   const parts = captions[i + 1] ? captions[i + 1].split(' / ').map(t => t.trim()) : null;   // 날짜 / 제목 / 장소
-  const cardW = 2.9, cardH = parts ? 0.74 : 0.34;
+  const cardW = 2.9, cardH = parts ? 0.88 : 0.34;
   const paras = parts
-    ? [{ text: parts[0], size: 25, color: '#b9b5aa', gap: 4 }, ...(parts[1] ? [{ text: parts[1], size: 42, color: '#f1efe9', weight: 700, gap: 6 }] : []), ...(parts[2] ? [{ text: parts[2], size: 24, color: '#8f8c84', gap: 0 }] : [])]
+    ? [{ text: parts[0], size: 25, color: '#b9b5aa', gap: 16 }, ...(parts[1] ? [{ text: parts[1], size: 42, color: '#f1efe9', weight: 700, gap: 16 }] : []), ...(parts[2] ? [{ text: parts[2], size: 24, color: '#8f8c84', gap: 0 }] : [])]
     : [{ text: `${String(i + 1).padStart(2, '0')}  ${cap}`, size: 38, color: '#77756f' }];
-  const card = basicPlane(cardW, cardH, cardTexture(cardW, cardH, paras, { bg: '#0d0d10', border: '#44444a', ppm: 300, pad: parts ? 20 : 22, align: 'center' }), { transparent: true });
-  card.position.set(0, parts ? 0.7 : 0.9, z); world.add(card);
+  const card = basicPlane(cardW, cardH, cardTexture(cardW, cardH, paras, { bg: '#0d0d10', border: '#44444a', ppm: 300, pad: parts ? 20 : 22, align: 'center', vcenter: !!parts }), { transparent: true });
+  card.position.set(0, parts ? 0.63 : 0.9, z); world.add(card);
   const imgPath = `${CONFIG.lobby.dir}/${i + 1}.jpg`;
   loadTex(imgPath, tex => {
     if (!tex) return;
