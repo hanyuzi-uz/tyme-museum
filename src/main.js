@@ -1036,6 +1036,9 @@ applySettings();
 const MAP_W = 320, ZMAX = TUN_END + 0.5, ZMIN = -12, XMIN = -22, XSPAN = 47, HK = 0.3;           // 복도는 지도에서 짧게(30%) 표시
 const zf = z => z <= 16 ? z : 16 + (z - 16) * HK, zfInv = v => v <= 16 ? v : 16 + (v - 16) / HK, ZM = zf(ZMAX);
 const MAP_H = Math.round(MAP_W * (ZM - ZMIN) / XSPAN);
+// 지도에서는 네 방을 모두 같은 크기로 그림: 한유지 방(실제 15×12m)을 12×10m로 줄여 표시
+const bw = (x, z) => (x >= 10 && z <= 0) ? [10 + (x - 10) * 0.8, z * 10 / 12] : [x, z];
+const bwInv = (x, z) => (x >= 10 && z <= 0) ? [10 + (x - 10) / 0.8, z * 1.2] : [x, z];
 const mx = x => (x - XMIN) / XSPAN * MAP_W, mz = z => (zf(z) - ZMIN) / (ZM - ZMIN) * MAP_H;
 {
   const base = $('map-base'), me = $('map-me'); base.width = me.width = MAP_W; base.height = me.height = MAP_H;
@@ -1044,22 +1047,22 @@ const mx = x => (x - XMIN) / XSPAN * MAP_W, mz = z => (zf(z) - ZMIN) / (ZM - ZMI
   const rect = (x1, z1, x2, z2, col) => { g.fillStyle = col; g.fillRect(mx(x1), mz(z1), mx(x2) - mx(x1), mz(z2) - mz(z1)); };
   rect(-4, 10, 4, 16, '#3a3026'); rect(-2.5, 16, 2.5, TUN_END, '#46382a');
   rect(-10, -10, 10, 10, '#2f3037');
-  rect(-22, -10, -10, 0, '#7a2f2a'); rect(10, -12, 25, 0, '#1f6a68'); rect(-22, 0, -10, 10, '#3a3b40'); rect(10, 0, 22, 10, '#3a3b40');
+  rect(-22, -10, -10, 0, '#7a2f2a'); rect(10, -10, 22, 0, '#1f6a68'); rect(-22, 0, -10, 10, '#3a3b40'); rect(10, 0, 22, 10, '#3a3b40');
   g.save(); g.translate(mx(0), mz(0)); g.rotate(HUB_ROT); const ph = (PED * 2) / XSPAN * MAP_W; g.fillStyle = '#8a8c96'; g.fillRect(-ph / 2, -ph / 2, ph, ph); g.restore();
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 15px ${FONT}`; g.fillStyle = '#f1efe9';
-  for (const [k, x, z] of [['A', -16, -5], ['B', 17.5, -6], ['C', -16, 5], ['D', 16, 5]]) { g.font = `700 10px ${FONT}`; g.fillText(CONFIG.rooms[k].title || '제목 미정', mx(x), mz(z) - 8); g.font = `700 14px ${FONT}`; g.fillText(CONFIG.rooms[k].artist, mx(x), mz(z) + 8); }
+  for (const [k, x, z] of [['A', -16, -5], ['B', 16, -5], ['C', -16, 5], ['D', 16, 5]]) { g.font = `700 10px ${FONT}`; g.fillText(CONFIG.rooms[k].title || '제목 미정', mx(x), mz(z) - 8); g.font = `700 14px ${FONT}`; g.fillText(CONFIG.rooms[k].artist, mx(x), mz(z) + 8); }
   g.fillText('홀', mx(0), mz(8.4)); g.font = `400 12px ${FONT}`; g.fillText('기획의도', mx(0), mz(13)); g.fillText('복도 (누르면 입구로)', mx(0), mz(33));
   const mg = me.getContext('2d');
   window.__drawMe = () => {
     mg.clearRect(0, 0, MAP_W, MAP_H);
-    const x = mx(camera.position.x), z = mz(camera.position.z), yaw = camera.rotation.y, dx = -Math.sin(yaw), dz = -Math.cos(yaw);
+    const [bx_, bz_] = bw(camera.position.x, camera.position.z), x = mx(bx_), z = mz(bz_), yaw = camera.rotation.y, dx = -Math.sin(yaw), dz = -Math.cos(yaw);
     mg.fillStyle = 'rgba(255,230,120,.28)'; mg.beginPath(); mg.moveTo(x, z); mg.arc(x, z, 34, Math.atan2(dz, dx) - 0.6, Math.atan2(dz, dx) + 0.6); mg.closePath(); mg.fill();
     mg.fillStyle = '#ffe278'; mg.strokeStyle = '#000'; mg.lineWidth = 2; mg.beginPath(); mg.arc(x, z, 6, 0, 6.3); mg.fill(); mg.stroke();
   };
   me.addEventListener('click', e => {
     if (!menuOpen) return; e.stopPropagation();
     const r = me.getBoundingClientRect();
-    const wx = ((e.clientX - r.left) / r.width) * XSPAN + XMIN, wz = zfInv(((e.clientY - r.top) / r.height) * (ZM - ZMIN) + ZMIN);
+    const [wx, wz] = bwInv(((e.clientX - r.left) / r.width) * XSPAN + XMIN, zfInv(((e.clientY - r.top) / r.height) * (ZM - ZMIN) + ZMIN));
     if (wz > 16.3 && Math.abs(wx) < 6) { teleport({ x: 0, z: START_Z - 0.8, yaw: 0 }); closeMenu(true); return; }   // 복도를 누르면 복도 맨 앞(입구)으로
     let best = null;                                                    // 벽 위를 눌렀으면 가장 가까운 걸을 수 있는 자리로
     for (let rad = 0; rad <= 2.4 && !best; rad += 0.3) for (let a = 0; a < 6.3 && !best; a += 0.5) { const x = wx + Math.cos(a) * rad, z = wz + Math.sin(a) * rad; if (!blocked(x, z) && x > -21.5 && x < 24.5 && z > -11.5 && z < TUN_END - 0.5) best = { x, z }; }
