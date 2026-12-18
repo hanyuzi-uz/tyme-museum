@@ -161,7 +161,7 @@ function cardTexture(wm, hm, paras, o = {}) {
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAXANISO; return t;
 }
-const basicPlane = (w, h, map, extra = {}) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide, ...extra }));
+const basicPlane = (w, h, map, extra = {}) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide, toneMapped: false, ...extra }));
 
 async function loadMap(url) {
   try {
@@ -415,6 +415,7 @@ CONFIG.hall.panels.forEach((p, i) => {
     m.position.set(nx * OBJ_D + tx * o, PED_H + 0.18, nz * OBJ_D + tz * o); grp.add(m);
   }
   hubG.add(grp); placeholders[p.face] = grp;
+  grp.traverse(m => { if (m.isMesh) { m.userData.kind = 'shelf'; m.userData.shelf = { nx, nz }; pickables.push(m); } });
   // 받침대 가장자리 이름표
   const tagG = new THREE.Group(); tagG.rotation.y = yaw; tagG.position.set(0, PED_H + 0.055, 0); hubG.add(tagG);
   const tag = basicPlane(1.4, 0.3, cardTexture(1.4, 0.3, [{ text: p.name, size: 40, color: '#cfccc4', weight: 700 }], { bg: '#2a2b31', ppm: 200, pad: 6 }));
@@ -454,11 +455,19 @@ CONFIG.hall.panels.forEach((p, i) => {
 function placeShelf(person, dir, ORDER, K, flat) {
   const face = CONFIG.hall.panels.find(p => p.name === person); const f = face && face.face;
   if (f) {
-    const OBJ_K = K, [nx, nz] = FACES[f], tx = nz, tz = -nx, gl2 = new GLTFLoader(), grp = new THREE.Group(); hubG.add(grp);
+    const OBJ_K = K, shelfInfo = { nx: FACES[f][0], nz: FACES[f][1] }, [nx, nz] = FACES[f], tx = nz, tz = -nx, gl2 = new GLTFLoader(), grp = new THREE.Group(); hubG.add(grp);
     Promise.all(ORDER.map(n => new Promise(res => gl2.load(encodeURI(`${dir}/${n}.glb`), g => res(g.scene), undefined, e => { console.warn('물건 로드 실패', n, e); res(null); })))).then(objs => {
       const list = objs.filter(Boolean).map(obj => { if (flat) { const b0 = new THREE.Box3().setFromObject(obj), sz = b0.getSize(new THREE.Vector3()); if (sz.z < 0.5 * Math.min(sz.x, sz.y)) { const pv = new THREE.Group(); pv.add(obj); obj.rotation.x = -Math.PI / 2; obj = pv; } }
         const bb = new THREE.Box3().setFromObject(obj), c = bb.getCenter(new THREE.Vector3()); obj.position.sub(new THREE.Vector3(c.x, bb.min.y, c.z)); return { obj, w: (bb.max.x - bb.min.x) * OBJ_K }; });
-      list.forEach(({ obj }) => obj.traverse(m => { if (m.isMesh) { const ms = Array.isArray(m.material) ? m.material : [m.material]; ms.forEach(t => { if (t.emissiveIntensity !== undefined) t.emissiveIntensity = 0.3; t.roughness = Math.max(t.roughness, 0.6); }); } }));   // 받침대 조명에 색이 바래지 않게
+      list.forEach(({ obj }) => obj.traverse(m => {
+        if (!m.isMesh) return;
+        const conv = t => {
+          if (t.map) { const b = new THREE.MeshBasicMaterial({ map: t.map, color: 0xffffff, transparent: t.transparent, opacity: t.opacity, side: t.side, toneMapped: false }); return b; }
+          t.emissive = t.color.clone().multiplyScalar(0.7); t.emissiveIntensity = 1; t.roughness = Math.max(t.roughness, 0.7); t.metalness = 0; t.toneMapped = false; return t;
+        };
+        m.material = Array.isArray(m.material) ? m.material.map(conv) : conv(m.material);
+        m.userData.kind = 'shelf'; m.userData.shelf = shelfInfo; pickables.push(m);
+      }));   // 받침대 조명에 색이 바래지 않게
       const total = list.reduce((a, b) => a + b.w, 0); let x = -total / 2;   // 간격 없이 딱 붙여서 한 줄로
       for (const { obj, w } of list) {
         const o = x + w / 2; x += w;
@@ -471,6 +480,28 @@ function placeShelf(person, dir, ORDER, K, flat) {
 }
 placeShelf('한유지', '한유지 물건', ['명상록', '도둑맞은집중력', '단무지', '보편타당한당신_팜플렛', '휴지', '수첩', '울장갑', '마우스'], 1.6, false);
 placeShelf('장태원', '장태원 물건', ['코카콜라제로라벨', '펜뚜껑_분홍', '이음카드', '리필심', '카누스틱', '펜뚜껑_하늘', '하트책갈피', '펜뚜껑_보라', '플래너'], 2.0, true);
+// 받침대 위 물건 클릭 → 항공(위에서 내려다보기) 시점. 눈에 안 보이는 큰 클릭 영역을 줄 전체에 둠
+for (const p of CONFIG.hall.panels) {
+  const [nx, nz] = FACES[p.face];
+  const hb = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.4, 0.8), new THREE.MeshBasicMaterial({ visible: false }));
+  hb.position.set(nx * OBJ_D, PED_H + 0.2, nz * OBJ_D); hb.rotation.y = Math.atan2(nx, nz); hubG.add(hb);
+  hb.userData.kind = 'shelf'; hb.userData.shelf = { nx, nz }; pickables.push(hb);
+}
+let aerial = null;
+function enterAerial(sh) {
+  if (aerial || busy()) return;
+  hubG.updateMatrixWorld(true);
+  const c = hubG.localToWorld(new THREE.Vector3(sh.nx * OBJ_D, PED_H + 1.35, sh.nz * OBJ_D)), o = hubG.localToWorld(new THREE.Vector3(sh.nx * OBJ_D + sh.nx, PED_H, sh.nz * OBJ_D + sh.nz));
+  const ty = Math.atan2(o.x - c.x, o.z - c.z), from = { p: camera.position.clone(), rx: camera.rotation.x, ry: camera.rotation.y };
+  let dy = ty - from.ry; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  aerial = { from };
+  tween(0.9, q => { const e = q * q * (3 - 2 * q); camera.position.lerpVectors(from.p, c, e); camera.rotation.set(from.rx + (-Math.PI / 2 - from.rx) * e, from.ry + dy * e, 0); });
+}
+function exitAerial() {
+  if (!aerial || busy()) return; const { from } = aerial; const a0 = camera.position.clone(), rx0 = camera.rotation.x, ry0 = camera.rotation.y;
+  let dy = from.ry - ry0; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  tween(0.8, q => { const e = q * q * (3 - 2 * q); camera.position.lerpVectors(a0, from.p, e); camera.rotation.set(rx0 + (from.rx - rx0) * e, ry0 + dy * e, 0); }, () => { aerial = null; });
+}
 // 한유지 방 한가운데: 검은색·검회색 종이를 오려 겹쳐 붙인 2D 나무 (종이 질감, 3겹)
 {
   const rb = RB.B, cx = (rb.x1 + rb.x2) / 2, cz = (rb.z1 + rb.z2) / 2;
@@ -704,7 +735,7 @@ for (let i = 0; i < N; i++) {
   for (let i = 0; i < N; i++) {
     const z = PHOTO_Z0 - SP * i;
     const bar = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 0.06), strip); bar.position.set(0, 3.2, z + 0.012); world.add(bar);        // 사진 위 얇은 빛 띠
-    const w = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 0.95), add(wash, 0.5)); w.position.set(0, 3.2 - 0.475, z + 0.02); world.add(w);   // 사진 윗부분에 번지는 빛
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 0.95), add(wash, 0.5)); w.scale.y = -1; w.position.set(0, 3.2 + 0.475, z + 0.02); world.add(w);   // 사진 '위쪽 벽'에만 번지는 빛 (사진은 가리지 않음)
     const ceil = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3.2), add(radial, 0.55)); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, TUN_H - 0.03, z); world.add(ceil);   // 천장에 퍼지는 빛
     for (const sx of [-1, 1]) { const wl = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.6), add(radial, 0.42)); wl.rotation.y = -sx * Math.PI / 2; wl.position.set(sx * 2.47, 2.9, z); world.add(wl); }   // 양옆 벽에 번지는 빛
   }
@@ -906,10 +937,12 @@ document.addEventListener('click', e => {
     return;
   }
   if (!controls.isLocked) return;
+  if (aerial) return exitAerial();
   if (modalOpen) return closeModal();
   if (busy()) return;
   const h = pick(); const kind = h && h.object.userData.kind;
   if (mode === 'wall' || mode === 'curtain') return advance();
+  if (kind === 'shelf') return enterAerial(h.object.userData.shelf);
   if (kind === 'hall' || kind === 'work') return openModal(modalData[h.object.userData.pid]);
   if (kind === 'floor' && mode === 'free') return dashTo(h.point);
   if (mode === 'cave') return advance();
@@ -926,9 +959,11 @@ let hintTick = 0, mapTick = 0;
 function updateHint(dt) {
   hintTick += dt; if (hintTick < 0.1) return; hintTick = 0;
   let txt = '';
-  if (!busy() && !modalOpen && controls.isLocked) {
+  if (aerial && !busy() && controls.isLocked) txt = '클릭: 돌아가기';
+  else if (!busy() && !modalOpen && controls.isLocked) {
     const h = pick(); const k = h && h.object.userData.kind;
     if (k === 'hall' || k === 'work') txt = '클릭: 확대';
+    else if (k === 'shelf') txt = '클릭: 위에서 내려다보기';
     else if (k === 'floor' && mode === 'free') txt = '클릭: 여기로 이동';
     else if (k === 'curtain') txt = '클릭: 커튼 열기';
   }
@@ -958,6 +993,7 @@ controls.addEventListener('lock', () => {
   updateStatus();
 });
 controls.addEventListener('unlock', () => {
+  if (aerial) { anims.length = 0; camera.position.copy(aerial.from.p); camera.rotation.set(aerial.from.rx, aerial.from.ry, 0); aerial = null; }
   if (menuOpen || settingsOpen) return;
   $('cross').style.display = 'none';
   if (mode !== 'free') return;
@@ -1014,11 +1050,13 @@ $('map-btn').addEventListener('click', e => { e.stopPropagation(); toggleMenu();
 // ---------------------------------------------------------------- 설정: 화면 밝기 · 조명 밝기 · 음량 · 소리 끄기
 const SET = Object.assign({ bright: 100, light: 100, vol: 50, mute: false }, (() => { try { return JSON.parse(localStorage.getItem('tyme-set') || '{}'); } catch (e) { return {}; } })());
 let settingsOpen = false, lightScale = 1;
+const ambLift = new THREE.AmbientLight(0xffffff, 0); scene.add(ambLift);
 scene.traverse(o => { if (o.isLight) o.userData.baseI = o.intensity; });
 function applySettings() {
-  $('c').style.filter = `brightness(${SET.bright / 100})`;
+  $('c').style.filter = SET.bright < 100 ? `brightness(${SET.bright / 100})` : 'none';   // 밝게 할 땐 화면 전체가 아니라 주변 환경광만 올림 → 작품·글씨는 하얗게 날아가지 않음
   lightScale = SET.light / 100;
   { const want = lightScale > 1.001 ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping; if (renderer.toneMapping !== want) renderer.toneMapping = want; renderer.toneMappingExposure = lightScale > 1.001 ? 1.0 + (lightScale - 1) * 0.35 : 1; }   // 밝게 올려도 작품·물건이 하얗게 날아가지 않게 scene.traverse(o => { if (o.isLight && o.userData.baseI !== undefined) o.intensity = o.userData.baseI * lightScale; });
+  ambLift.intensity = SET.bright > 100 ? (SET.bright - 100) / 100 * 2.2 : 0;
   soundOn = !SET.mute; if (masterGain) masterGain.gain.value = soundOn ? SET.vol / 100 : 0; if (bgmEl) bgmEl.volume = soundOn ? 0.7 * SET.vol / 100 : 0;
   $('set-bright').value = SET.bright; $('set-light').value = SET.light; $('set-vol').value = SET.vol; $('set-mute').checked = SET.mute;
   $('v-bright').textContent = SET.bright + '%'; $('v-light').textContent = SET.light + '%'; $('v-vol').textContent = SET.vol + '%';
@@ -1140,7 +1178,7 @@ function step(dt) {
     const a = anims[i]; a.t += dt; const p = Math.min(a.t / a.dur, 1); a.fn(p);
     if (p >= 1) { anims.splice(i, 1); a.done && a.done(); }
   }
-  if (mode === 'free' && controls.isLocked && !modalOpen && !busy()) moveFree(dt);
+  if (mode === 'free' && controls.isLocked && !modalOpen && !busy() && !aerial) moveFree(dt);
   // 사진을 통과할 때 흐려짐
   const cz = camera.position.z;
   for (const c of cavePhotos) {
@@ -1205,7 +1243,7 @@ if (DEBUG_CAM) {
   if (qs.get('wallup')) world.remove(startWall);
   if (qs.get('map')) { $('map-btn').style.display = 'flex'; if (qs.get('map') === 'big') { $('map').classList.add('big'); } }
 }
-window.__museum = { camera, scene, advance, step, render: () => renderer.render(scene, camera), get mode() { return mode; }, get caveK() { return caveK; } };   // 점검용
+window.__museum = { camera, scene, advance, step, enterAerial: sh => enterAerial(sh), exitAerial: () => exitAerial(), render: () => renderer.render(scene, camera), get mode() { return mode; }, get caveK() { return caveK; } };   // 점검용
 loop();
 // 모든 텍스처가 읽힌 뒤 표시(스크린샷 검증용)
 setTimeout(() => { document.title = 'ready'; }, 2500);
