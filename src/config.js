@@ -6,6 +6,10 @@ export const CONFIG = {
   // ---- 문구 ----------------------------------------------------------
   title: 'TYME 미술관',            // 입장 화면·시작 벽에 표시되는 전시 제목 (미정 → 정해지면 교체)
   subtitle: '전시 제목 · 참여자 크레딧 (미정)',
+  // 시작 벽(동굴 입구)에 표시: 팀 이름 · 전시 이름 · 팀원
+  team: 'TYME',
+  exhibition: '전시 이름 (미정)',
+  members: ['권은영', '한유지', '박민호', '장태원'],
 
   // 기획의도 벽(동굴 끝 검은 벽)에 한 번에 표시되는 문장
   intent: {
@@ -18,7 +22,7 @@ export const CONFIG = {
   // 한 줄 설명은 assets/captions.txt 에 "1 | 설명" 형식으로 적으면 됩니다.
   lobby: {
     dir: 'assets/lobby-photos',
-    count: 8,
+    count: 7,
     captionsFile: 'assets/captions.txt',
   },
 
