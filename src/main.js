@@ -455,14 +455,14 @@ CONFIG.hall.panels.forEach((p, i) => {
   const ORDER = ['명상록', '도둑맞은집중력', '단무지', '보편타당한당신_팜플렛', '휴지', '수첩', '울장갑', '마우스'];
   const face = CONFIG.hall.panels.find(p => p.name === '한유지'); const f = face && face.face;
   if (f) {
-    const [nx, nz] = FACES[f], tx = nz, tz = -nx, gl2 = new GLTFLoader(), grp = new THREE.Group(); hubG.add(grp);
+    const OBJ_K = 1.6, [nx, nz] = FACES[f], tx = nz, tz = -nx, gl2 = new GLTFLoader(), grp = new THREE.Group(); hubG.add(grp);
     Promise.all(ORDER.map(n => new Promise(res => gl2.load(encodeURI(`한유지 물건/${n}.glb`), g => res(g.scene), undefined, e => { console.warn('물건 로드 실패', n, e); res(null); })))).then(objs => {
-      const list = objs.filter(Boolean).map(obj => { const bb = new THREE.Box3().setFromObject(obj), c = bb.getCenter(new THREE.Vector3()); obj.position.sub(new THREE.Vector3(c.x, bb.min.y, c.z)); return { obj, w: bb.max.x - bb.min.x }; });
+      const list = objs.filter(Boolean).map(obj => { const bb = new THREE.Box3().setFromObject(obj), c = bb.getCenter(new THREE.Vector3()); obj.position.sub(new THREE.Vector3(c.x, bb.min.y, c.z)); return { obj, w: (bb.max.x - bb.min.x) * OBJ_K }; });
       list.forEach(({ obj }) => obj.traverse(m => { if (m.isMesh) { const ms = Array.isArray(m.material) ? m.material : [m.material]; ms.forEach(t => { if (t.emissiveIntensity !== undefined) t.emissiveIntensity = 0.3; t.roughness = Math.max(t.roughness, 0.6); }); } }));   // 받침대 조명에 색이 바래지 않게
       const total = list.reduce((a, b) => a + b.w, 0); let x = -total / 2;   // 간격 없이 딱 붙여서 한 줄로
       for (const { obj, w } of list) {
         const o = x + w / 2; x += w;
-        const wrap = new THREE.Group(); wrap.add(obj);
+        const wrap = new THREE.Group(); wrap.add(obj); wrap.scale.setScalar(OBJ_K);
         wrap.position.set(nx * OBJ_D + tx * o, PED_H + 0.04, nz * OBJ_D + tz * o); wrap.rotation.y = Math.atan2(nx, nz); grp.add(wrap);
       }
       if (placeholders[f]) { hubG.remove(placeholders[f]); delete placeholders[f]; }
