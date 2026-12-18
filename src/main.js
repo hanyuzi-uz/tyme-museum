@@ -150,6 +150,7 @@ function wordLines(g, text, w) {
   if (cur) out.push(cur); return out;
 }
 function balancedLines(g, text, maxW) {
+  if (text.includes('\n')) return text.split('\n').flatMap(t => balancedLines(g, t, maxW));
   const n = wordLines(g, text, maxW).length; let lo = maxW * 0.4, hi = maxW;
   for (let i = 0; i < 14; i++) { const mid = (lo + hi) / 2; if (wordLines(g, text, mid).length <= n) hi = mid; else lo = mid; }
   return wordLines(g, text, hi);
@@ -418,7 +419,7 @@ CONFIG.hall.panels.forEach((p, i) => {
   // 벽 바깥면(작품 쪽)에 사진·기획의도 카드
   const off = D + PT / 2 + 0.03;
   const px = nx * off, pz = nz * off;
-  const intent = intents[i + 1] || '기획의도 작성 예정';
+  const intent = (intents[i + 1] || '기획의도 작성 예정').replace(/\s*\\n\s*/g, '\n');   // 글 안의 \n 은 강제 줄바꿈
   const photo = basicPlane(3.0, 1.9, null, { color: 0x202024, transparent: true });
   photo.position.set(px, 4.0, pz); photo.rotation.y = yaw; hubG.add(photo);
   loadTex(p.photo, tex => {
@@ -484,17 +485,19 @@ CONFIG.hall.panels.forEach((p, i) => {
   }
 }
 // 받침대 위 3D 물건: 해당 작가 쪽 받침대에 색 순서대로 간격 없이 한 줄로 (flat=true면 얇은 스캔은 눕혀서 놓음)
+const SHRINK = { '플래너': 0.7 };   // 물건별 크기 보정
 function placeShelf(person, dir, ORDER, K, flat, upright = [], lie = []) {
   const face = CONFIG.hall.panels.find(p => p.name === person); const f = face && face.face;
   if (f) {
     const OBJ_K = K, shelfInfo = { nx: FACES[f][0], nz: FACES[f][1] }, [nx, nz] = FACES[f], tx = nz, tz = -nx, gl2 = new GLTFLoader(), grp = new THREE.Group(); hubG.add(grp);
     Promise.all(ORDER.map(n => new Promise(res => gl2.load(encodeURI(`${dir}/${n}.glb`), g => res(g.scene), undefined, e => { console.warn('물건 로드 실패', n, e); res(null); })))).then(objs => {
-      const list = objs.map((o_, i_) => o_ && { o_, up: upright.includes(ORDER[i_]) ? (ORDER[i_] === '코카콜라제로라벨' ? -1 : 1) : 0, lay: lie.includes(ORDER[i_]) }).filter(Boolean).map(({ o_: obj, up, lay }) => { if (flat || lay) { const b0 = new THREE.Box3().setFromObject(obj), sz = b0.getSize(new THREE.Vector3()); if (lay || sz.z < 0.5 * Math.min(sz.x, sz.y)) { const pv = new THREE.Group(); pv.add(obj); obj.rotation.x = -Math.PI / 2; obj = pv; } }
+      const list = objs.map((o_, i_) => o_ && { o_, nm: ORDER[i_], up: upright.includes(ORDER[i_]) ? (ORDER[i_] === '코카콜라제로라벨' ? -1 : 1) : 0, lay: lie.includes(ORDER[i_]) }).filter(Boolean).map(({ o_: obj, nm, up, lay }) => { if (SHRINK[nm]) obj.scale.multiplyScalar(SHRINK[nm]); if (flat || lay) { const b0 = new THREE.Box3().setFromObject(obj), sz = b0.getSize(new THREE.Vector3()); if (lay || sz.z < 0.5 * Math.min(sz.x, sz.y)) { const pv = new THREE.Group(); pv.add(obj); obj.rotation.x = -Math.PI / 2; obj = pv; } }
         if (up) { const rg = new THREE.Group(); rg.add(obj); obj.rotation.y += up * Math.PI / 2; obj = rg; }   // 세로로 세워 배치(길이 방향이 앞뒤)
         const bb = new THREE.Box3().setFromObject(obj), c = bb.getCenter(new THREE.Vector3()); obj.position.sub(new THREE.Vector3(c.x, bb.min.y, c.z)); return { obj, w: (bb.max.x - bb.min.x) * OBJ_K }; });
       list.forEach(({ obj }) => obj.traverse(m => {
         if (!m.isMesh) return;
         const conv = t => {
+          if (t.emissiveMap) { t.toneMapped = false; t.color.setScalar(0.55); t.emissive.setScalar(0.62); return t; }   // 수첩·장갑: 진짜 3D라 음영이 보이도록 조명 유지
           if (t.map) { const b = new THREE.MeshBasicMaterial({ map: t.map, color: 0xffffff, transparent: t.transparent, opacity: t.opacity, side: t.side, toneMapped: false }); return b; }
           if (t.color.r + t.color.g + t.color.b < 0.12) { t.emissive = new THREE.Color(0x1a1a1d); t.emissiveIntensity = 1; t.toneMapped = false; return t; }   // 검정은 입체감이 남도록
           return new THREE.MeshBasicMaterial({ color: t.color, transparent: t.transparent, opacity: t.opacity, side: t.side, toneMapped: false });   // 단색 물건도 조명에 하얗게 날아가지 않게
@@ -1009,7 +1012,7 @@ function updateHint(dt) {
 
 // 입장 화면
 $('ov-title').textContent = CONFIG.title; $('ov-sub').textContent = CONFIG.subtitle;
-$('ov-controls').innerHTML = CONFIG.controls.map(r => `<li>${r.wasd ? '<span class="keys"><span class="cl"><span class="r w"><kbd>W</kbd></span><span class="r"><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></span></span>' : `<span class="keys">${r.keys.map(k => `<kbd>${k}</kbd>`).join('')}</span>`}<span class="kt">${r.text}</span></li>`).join('');
+$('ov-controls').innerHTML = CONFIG.controls.map(r => `<li>${r.wasd ? '<span class="keys"><span class="cl"><span class="r w"><kbd>W<i>↑</i></kbd></span><span class="r"><kbd>A<i>←</i></kbd><kbd>S<i>↓</i></kbd><kbd>D<i>→</i></kbd></span></span></span>' : `<span class="keys">${r.keys.map(k => `<kbd>${k}</kbd>`).join('')}</span>`}<span class="kt">${r.text}</span></li>`).join('');
 let started = false;
 function startGame() {
   started = true; mode = 'wall'; camera.position.set(0, EYE, START_Z); camera.rotation.set(0, 0, 0);
@@ -1218,9 +1221,11 @@ function step(dt) {
   if (mode === 'free' && controls.isLocked && !modalOpen && !busy() && !aerial) moveFree(dt);
   // 사진을 통과할 때 흐려짐
   const cz = camera.position.z;
+  const dNear = Math.min(...cavePhotos.map(c => Math.abs(cz - c.z)));
   for (const c of cavePhotos) {
     const d = Math.abs(cz - c.z); const o = d < 1.3 ? 0.18 + 0.82 * (d / 1.3) : 1;
-    c.ph.material.opacity = o; c.card.material.opacity = o;
+    const cf = Math.max(0, Math.min(1, (dNear + 1.0 - d) / 1.0));   // 가장 가까운 사진의 설명만 보이고, 다음·이전 사진의 글자는 숨김
+    c.ph.material.opacity = o; c.card.material.opacity = o * cf; c.card.visible = cf > 0.01;
   }
   { const d = Math.abs(cz - PART_Z), o = d < 1.6 ? 0.1 + 0.9 * (d / 1.6) : 1; for (const m of partMats) m.opacity = o; }   // 기획의도 벽은 가까이 가면 투명해져 통과
   // 동굴은 안개로 어둡게, 홀·전시실은 멀리까지

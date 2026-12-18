@@ -99,31 +99,44 @@ function tissue() {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 64), [std({ map: side, roughness: 0.45 }), cap, cap]);
   m.rotation.x = -Math.PI / 2; m.position.y = r; const grp = new THREE.Group(); grp.name = '휴지'; grp.add(m); return grp;
 }
-// 폭신한 남색 점박이 수첩 (사진 무늬 + 폭신한 모서리)
+// 남색 점박이 수첩: 모서리가 둥글고 도톰한 진짜 3D 덩어리(윗·아랫면에 사진 무늬)
 function notebook() {
-  const b = [1235, 210, 1560, 565], w = (b[2] - b[0]) * S, d = (b[3] - b[1]) * S, t = 0.022, cover = tex(crop(...b));
-  const navy = std({ color: 0x1b2a55, roughness: 0.98 }), top = std({ map: cover, roughness: 0.98 });
-  const g = new THREE.Group(); g.name = '수첩';
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, t, d), [navy, navy, top, navy, navy, navy]); m.position.y = t / 2; g.add(m);
-  const puff = new THREE.Mesh(new THREE.BoxGeometry(w - 0.01, 0.006, d - 0.01), top); puff.position.y = t + 0.002; g.add(puff);
-  return g;
+  const b = [1235, 210, 1560, 565], w = (b[2] - b[0]) * S, d = (b[3] - b[1]) * S, cover = tex(crop(...b));
+  const bs = 0.0045, rr = 0.012, sh = new THREE.Shape(), X = w / 2 - bs, Y = d / 2 - bs;
+  sh.moveTo(-X + rr, -Y); sh.lineTo(X - rr, -Y); sh.quadraticCurveTo(X, -Y, X, -Y + rr); sh.lineTo(X, Y - rr); sh.quadraticCurveTo(X, Y, X - rr, Y); sh.lineTo(-X + rr, Y); sh.quadraticCurveTo(-X, Y, -X, Y - rr); sh.lineTo(-X, -Y + rr); sh.quadraticCurveTo(-X, -Y, -X + rr, -Y);
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.014, bevelEnabled: true, bevelThickness: bs, bevelSize: bs, bevelSegments: 5, curveSegments: 10 });
+  geo.translate(0, 0, 0); const pos = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / w + 0.5, pos.getY(i) / d + 0.5);
+  const top = std({ map: cover, emissiveMap: cover, emissive: new THREE.Color(0.5, 0.5, 0.5), roughness: 0.95 }), navy = std({ color: 0x1b2a55, emissive: 0x0a1230, roughness: 0.95 });
+  const m = new THREE.Mesh(geo, [top, navy]); m.rotation.x = -Math.PI / 2; m.position.y = bs;
+  const g = new THREE.Group(); g.name = '수첩'; g.add(m); return g;
 }
-// 울장갑: 사진 속 실제 장갑 윤곽·무늬를 얇게(1.2cm) 밀어낸 모양 + 털실 질감(범프)
+// 울장갑: 사진 속 실제 장갑 윤곽을 따라 '부풀린' 진짜 입체(가장자리 0 → 가운데 두툼) + 털실 질감
 function gloveMesh() {
-  const W = gloveJ.w, H = gloveJ.h, sh = new THREE.Shape();
-  gloveJ.pts.forEach(([x, y], i) => { const X = (x - W / 2) * S, Y = (H / 2 - y) * S; i ? sh.lineTo(X, Y) : sh.moveTo(X, Y); });
-  const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.0045, bevelSize: 0.004, bevelOffset: -0.002, bevelSegments: 4, curveSegments: 6 });
-  const pos = geo.attributes.position, uv = geo.attributes.uv;
-  for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / (W * S) + 0.5, pos.getY(i) / (H * S) + 0.5);
-  const sc = 2, c = document.createElement('canvas'); c.width = W * sc; c.height = H * sc; const q = c.getContext('2d');
-  q.fillStyle = '#8a6a48'; q.fillRect(0, 0, c.width, c.height); q.drawImage(glove, 0, 0, c.width, c.height);
-  // 털실 범프: 세로 뜨개 코 + 잔털 노이즈
-  const bc = document.createElement('canvas'); bc.width = c.width; bc.height = c.height; const b = bc.getContext('2d'); b.fillStyle = '#808080'; b.fillRect(0, 0, bc.width, bc.height);
-  for (let x = 0; x < bc.width; x += 6) for (let y = 0; y < bc.height; y += 7) { const v = 120 + Math.random() * 90; b.fillStyle = `rgb(${v},${v},${v})`; b.beginPath(); b.ellipse(x + 3 + (Math.floor(y / 7) % 2) * 3, y + 3.5, 2.6, 3.8, 0, 0, 6.3); b.fill(); }
-  const bump = tex(bc); bump.colorSpace = THREE.NoColorSpace;
-  const mat = std({ map: tex(c), bumpMap: bump, bumpScale: 2.2, roughness: 1 });
-  const side = std({ color: 0x7a5a3a, roughness: 1, bumpMap: bump, bumpScale: 1.5 });
-  const m = new THREE.Mesh(geo, [mat, side]); m.rotation.x = -Math.PI / 2; m.position.y = 0.0;
+  const W = gloveJ.w, H = gloveJ.h, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cg = cv.getContext('2d'); cg.drawImage(glove, 0, 0, W, H);
+  const al = cg.getImageData(0, 0, W, H).data, inside = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) inside[i] = al[i * 4 + 3] > 128 ? 1 : 0;
+  // 가장자리까지 거리(체임퍼)
+  const dist = new Float32Array(W * H).fill(1e9); for (let i = 0; i < W * H; i++) if (!inside[i]) dist[i] = 0;
+  const id = (x, y) => y * W + x;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (!inside[id(x, y)]) continue; let v = dist[id(x, y)]; if (x > 0) v = Math.min(v, dist[id(x - 1, y)] + 1); if (y > 0) v = Math.min(v, dist[id(x, y - 1)] + 1); if (x > 0 && y > 0) v = Math.min(v, dist[id(x - 1, y - 1)] + 1.41); if (x < W - 1 && y > 0) v = Math.min(v, dist[id(x + 1, y - 1)] + 1.41); dist[id(x, y)] = v; }
+  for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { if (!inside[id(x, y)]) continue; let v = dist[id(x, y)]; if (x < W - 1) v = Math.min(v, dist[id(x + 1, y)] + 1); if (y < H - 1) v = Math.min(v, dist[id(x, y + 1)] + 1); if (x < W - 1 && y < H - 1) v = Math.min(v, dist[id(x + 1, y + 1)] + 1.41); if (x > 0 && y < H - 1) v = Math.min(v, dist[id(x - 1, y + 1)] + 1.41); dist[id(x, y)] = v; }
+  const ST = 3, R = 34, HM = 0.0125, gx = Math.floor((W - 1) / ST) + 1, gy = Math.floor((H - 1) / ST) + 1;
+  const at = (i, j) => { const x = Math.min(i * ST, W - 1), y = Math.min(j * ST, H - 1); return { x, y, ok: inside[id(x, y)] === 1, d: dist[id(x, y)] }; };
+  const P = [], UV = [], idx = [], fr = new Int32Array(gx * gy).fill(-1), bk = new Int32Array(gx * gy).fill(-1);
+  const edge = (i, j) => { for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = at(i + a, j + b); if (i + a < 0 || j + b < 0 || i + a >= gx || j + b >= gy || !n.ok) return true; } return false; };
+  const push = (x, y, z) => { P.push((x - W / 2) * S, z, (y - H / 2) * S); UV.push(x / W, 1 - y / H); return P.length / 3 - 1; };
+  for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) { const c = at(i, j); if (!c.ok) continue;
+    if (edge(i, j)) { const k = push(c.x, c.y, 0); fr[j * gx + i] = k; bk[j * gx + i] = k; }
+    else { const t = Math.min(c.d, R) / R, h = HM * Math.sqrt(1 - (1 - t) * (1 - t)) + 0.0004 * Math.sin(c.x * 0.5) ; fr[j * gx + i] = push(c.x, c.y, h); bk[j * gx + i] = push(c.x, c.y, -h); } }
+  for (let j = 0; j < gy - 1; j++) for (let i = 0; i < gx - 1; i++) { const a = j * gx + i, b = a + 1, c = a + gx, d = c + 1; if (fr[a] < 0 || fr[b] < 0 || fr[c] < 0 || fr[d] < 0) continue;
+    idx.push(fr[a], fr[c], fr[b], fr[b], fr[c], fr[d]); idx.push(bk[a], bk[b], bk[c], bk[b], bk[d], bk[c]); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+  const c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2; const q = c.getContext('2d'); q.fillStyle = '#8a6a48'; q.fillRect(0, 0, c.width, c.height); q.drawImage(glove, 0, 0, c.width, c.height);
+  const bc = document.createElement('canvas'); bc.width = c.width; bc.height = c.height; const bq = bc.getContext('2d'); bq.fillStyle = '#808080'; bq.fillRect(0, 0, bc.width, bc.height);
+  for (let x = 0; x < bc.width; x += 6) for (let y = 0; y < bc.height; y += 7) { const v = 120 + Math.random() * 90; bq.fillStyle = `rgb(${v},${v},${v})`; bq.beginPath(); bq.ellipse(x + 3 + (Math.floor(y / 7) % 2) * 3, y + 3.5, 2.6, 3.8, 0, 0, 6.3); bq.fill(); }
+  const bump = tex(bc); bump.colorSpace = THREE.NoColorSpace; const map = tex(c);
+  const mat = std({ map, emissiveMap: map, emissive: new THREE.Color(0.5, 0.5, 0.5), bumpMap: bump, bumpScale: 1.6, roughness: 1, side: THREE.DoubleSide });
+  const m = new THREE.Mesh(geo, mat); m.position.y = HM;
   const g = new THREE.Group(); g.name = '울장갑'; g.add(m); return g;
 }
 // 수직형(버티컬) 검정 마우스: 세워진 달걀 모양 몸통, 엄지 받침, 휠, 버튼 홈, 로고
@@ -162,7 +175,7 @@ const exporter = new GLTFExporter();
 const save = (name, obj) => new Promise((res, rej) => exporter.parse(obj, async buf => {
   const r = await fetch('/save?name=' + encodeURIComponent(name + '.glb'), { method: 'POST', body: buf }); r.ok ? res(buf.byteLength) : rej(r.status);
 }, rej, { binary: true }));
-for (const [name, obj] of items) { try { const n = await save(name, obj); log(name + '.glb  ' + Math.round(n / 1024) + 'KB'); } catch (e) { log(name + ' 실패 ' + e); } }
+const only = new URLSearchParams(location.search).get('only'); for (const [name, obj] of items) { if (only && !only.split(',').includes(name)) continue; try { const n = await save(name, obj); log(name + '.glb  ' + Math.round(n / 1024) + 'KB'); } catch (e) { log(name + ' 실패 ' + e); } }
 log('끝');
 window.__done = true;
 </script></body></html>
