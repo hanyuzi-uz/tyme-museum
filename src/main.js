@@ -741,10 +741,13 @@ for (let i = 0; i < N; i++) {
   const ph = basicPlane(2.53, 1.9, null, { color: 0x222226, transparent: true });
   ph.position.set(0, 2.15, z); world.add(ph);
   const cap = captions[i + 1] || '활동 설명 준비 중';
-  const cardW = 2.9, cardH = 0.34;
-  const card = basicPlane(cardW, cardH, cardTexture(cardW, cardH, [
-    { text: `${String(i + 1).padStart(2, '0')}  ${cap}`, size: 38, color: captions[i + 1] ? '#e8e6e1' : '#77756f' }], { bg: '#0d0d10', border: '#44444a', ppm: 300, pad: 22, align: 'center' }), { transparent: true });
-  card.position.set(0, 0.9, z); world.add(card);
+  const parts = captions[i + 1] ? captions[i + 1].split(' / ').map(t => t.trim()) : null;   // 날짜 / 제목 / 장소
+  const cardW = 2.9, cardH = parts ? 0.74 : 0.34;
+  const paras = parts
+    ? [{ text: parts[0], size: 25, color: '#b9b5aa', gap: 4 }, ...(parts[1] ? [{ text: parts[1], size: 42, color: '#f1efe9', weight: 700, gap: 6 }] : []), ...(parts[2] ? [{ text: parts[2], size: 24, color: '#8f8c84', gap: 0 }] : [])]
+    : [{ text: `${String(i + 1).padStart(2, '0')}  ${cap}`, size: 38, color: '#77756f' }];
+  const card = basicPlane(cardW, cardH, cardTexture(cardW, cardH, paras, { bg: '#0d0d10', border: '#44444a', ppm: 300, pad: parts ? 20 : 22, align: 'center' }), { transparent: true });
+  card.position.set(0, parts ? 0.7 : 0.9, z); world.add(card);
   const imgPath = `${CONFIG.lobby.dir}/${i + 1}.jpg`;
   loadTex(imgPath, tex => {
     if (!tex) return;
