@@ -450,14 +450,14 @@ CONFIG.hall.panels.forEach((p, i) => {
     }, undefined, e => console.warn('GLB 로드 실패', m.file, e));
   }
 }
-// 한유지 물건 8개: 한유지 쪽 받침대 위에 무지개 색 순서(빨·주·노·초·파·남·갈·검)로 실제 크기 그대로
-{
-  const ORDER = ['명상록', '도둑맞은집중력', '단무지', '보편타당한당신_팜플렛', '휴지', '수첩', '울장갑', '마우스'];
-  const face = CONFIG.hall.panels.find(p => p.name === '한유지'); const f = face && face.face;
+// 받침대 위 3D 물건: 해당 작가 쪽 받침대에 색 순서대로 간격 없이 한 줄로 (flat=true면 얇은 스캔은 눕혀서 놓음)
+function placeShelf(person, dir, ORDER, K, flat) {
+  const face = CONFIG.hall.panels.find(p => p.name === person); const f = face && face.face;
   if (f) {
-    const OBJ_K = 1.6, [nx, nz] = FACES[f], tx = nz, tz = -nx, gl2 = new GLTFLoader(), grp = new THREE.Group(); hubG.add(grp);
-    Promise.all(ORDER.map(n => new Promise(res => gl2.load(encodeURI(`한유지 물건/${n}.glb`), g => res(g.scene), undefined, e => { console.warn('물건 로드 실패', n, e); res(null); })))).then(objs => {
-      const list = objs.filter(Boolean).map(obj => { const bb = new THREE.Box3().setFromObject(obj), c = bb.getCenter(new THREE.Vector3()); obj.position.sub(new THREE.Vector3(c.x, bb.min.y, c.z)); return { obj, w: (bb.max.x - bb.min.x) * OBJ_K }; });
+    const OBJ_K = K, [nx, nz] = FACES[f], tx = nz, tz = -nx, gl2 = new GLTFLoader(), grp = new THREE.Group(); hubG.add(grp);
+    Promise.all(ORDER.map(n => new Promise(res => gl2.load(encodeURI(`${dir}/${n}.glb`), g => res(g.scene), undefined, e => { console.warn('물건 로드 실패', n, e); res(null); })))).then(objs => {
+      const list = objs.filter(Boolean).map(obj => { if (flat) { const b0 = new THREE.Box3().setFromObject(obj), sz = b0.getSize(new THREE.Vector3()); if (sz.z < 0.5 * Math.min(sz.x, sz.y)) { const pv = new THREE.Group(); pv.add(obj); obj.rotation.x = -Math.PI / 2; obj = pv; } }
+        const bb = new THREE.Box3().setFromObject(obj), c = bb.getCenter(new THREE.Vector3()); obj.position.sub(new THREE.Vector3(c.x, bb.min.y, c.z)); return { obj, w: (bb.max.x - bb.min.x) * OBJ_K }; });
       list.forEach(({ obj }) => obj.traverse(m => { if (m.isMesh) { const ms = Array.isArray(m.material) ? m.material : [m.material]; ms.forEach(t => { if (t.emissiveIntensity !== undefined) t.emissiveIntensity = 0.3; t.roughness = Math.max(t.roughness, 0.6); }); } }));   // 받침대 조명에 색이 바래지 않게
       const total = list.reduce((a, b) => a + b.w, 0); let x = -total / 2;   // 간격 없이 딱 붙여서 한 줄로
       for (const { obj, w } of list) {
@@ -469,6 +469,8 @@ CONFIG.hall.panels.forEach((p, i) => {
     });
   }
 }
+placeShelf('한유지', '한유지 물건', ['명상록', '도둑맞은집중력', '단무지', '보편타당한당신_팜플렛', '휴지', '수첩', '울장갑', '마우스'], 1.6, false);
+placeShelf('장태원', '장태원 물건', ['코카콜라제로라벨', '펜뚜껑_분홍', '이음카드', '리필심', '카누스틱', '펜뚜껑_하늘', '하트책갈피', '펜뚜껑_보라', '플래너'], 2.0, true);
 // 한유지 방 한가운데: 검은색·검회색 종이를 오려 겹쳐 붙인 2D 나무 (종이 질감, 3겹)
 {
   const rb = RB.B, cx = (rb.x1 + rb.x2) / 2, cz = (rb.z1 + rb.z2) / 2;

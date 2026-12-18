@@ -1,0 +1,18 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>glb view</title>
+<script type="importmap">{ "imports": { "three": "../lib/three.module.js", "three/addons/": "../lib/addons/" } }</script>
+<style>body{margin:0;background:#222}#l{position:fixed;left:6px;top:6px;color:#fff;font:12px sans-serif;white-space:pre}</style></head><body><div id="l"></div><canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const dir = new URLSearchParams(location.search).get('d'), names = (new URLSearchParams(location.search).get('n')).split(',');
+const r = new THREE.WebGLRenderer({ canvas: c, antialias: true }); r.setSize(innerWidth, innerHeight); const sc = new THREE.Scene(); sc.background = new THREE.Color(0xbdb7ab);
+sc.add(new THREE.HemisphereLight(0xffffff, 0x888888, 1.6)); const dl = new THREE.DirectionalLight(0xffffff, 1.8); dl.position.set(1, 2, 1.5); sc.add(dl);
+const cols = 5, cell = 1.0; let out = '';
+for (let i = 0; i < names.length; i++) {
+  const g = await new GLTFLoader().loadAsync(encodeURI(`../${dir}/${names[i]}.glb`)); const o = g.scene, bb = new THREE.Box3().setFromObject(o), s = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
+  const k = 0.8 / Math.max(s.x, s.y, s.z); o.scale.setScalar(k); o.position.set(-c.x * k + (i % cols) * cell, -c.y * k - Math.floor(i / cols) * cell, -c.z * k); sc.add(o);
+  out += `${i}: ${names[i]}  size(m) ${s.x.toFixed(3)} x ${s.y.toFixed(3)} x ${s.z.toFixed(3)}\n`;
+}
+l.textContent = out;
+const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.01, 50); cam.position.set(2 * cell, -0.5 * cell * ((names.length - 1) / cols | 0) + 0.2, 6.2); cam.lookAt(2 * cell, -0.5 * cell * ((names.length - 1) / cols | 0), 0);
+r.render(sc, cam);
+</script></body></html>
