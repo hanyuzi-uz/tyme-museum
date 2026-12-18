@@ -370,6 +370,20 @@ const hubG = new THREE.Group(); hubG.rotation.y = HUB_ROT; world.add(hubG);
   addOBB(0, 0, PED + 0.1, PED + 0.1, HUB_ROT);
 }
 const RAINBOW = [0xe53935, 0xfb8c00, 0xfdd835, 0x43a047, 0x1e88e5, 0x3949ab, 0x6d4326, 0x141416];   // 빨주노초파남 + 갈색 + 검정
+const TAG_WORD = { '한유지': '단순함' };   // 이름표에 이름 대신 작품을 설명하는 단어
+// 브러시드 메탈 명판 (검은 각인 글씨)
+function metalTagTexture(word) {
+  const W = 1400, H = 300, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, '#b9bcc1'); gr.addColorStop(0.3, '#e3e5e8'); gr.addColorStop(0.55, '#c6c9ce'); gr.addColorStop(0.8, '#e8eaed'); gr.addColorStop(1, '#b2b5ba');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  let sd = 5; const rn = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+  for (let i = 0; i < 1400; i++) { const y = rn() * H; g.strokeStyle = rn() < 0.5 ? `rgba(255,255,255,${0.05 + rn() * 0.12})` : `rgba(60,64,72,${0.04 + rn() * 0.08})`; g.lineWidth = 1; g.beginPath(); g.moveTo(rn() * W * 0.3, y); g.lineTo(W * (0.6 + rn() * 0.4), y + (rn() - 0.5) * 2); g.stroke(); }
+  g.fillStyle = '#1b1c1f'; g.fillRect(0, H - 8, W, 8); g.fillRect(0, 0, W, 5);
+  g.textBaseline = 'alphabetic'; g.fillStyle = '#34363b'; g.font = `400 34px ${FONT}`; g.textAlign = 'left'; g.fillText('TYME 미술관', 40, 64);
+  g.textAlign = 'right'; g.font = `700 150px ${FONT}`;
+  g.fillStyle = 'rgba(255,255,255,.55)'; g.fillText(word, W - 52 + 3, 244 + 3); g.fillStyle = '#16171a'; g.fillText(word, W - 52, 244);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAXANISO; return t;
+}
 const placeholders = {};       // 면별 자리표시 상자(모델이 들어오면 제거)
 const modalData = {};          // 클릭 확대용 데이터
 let pickId = 0;
@@ -418,7 +432,7 @@ CONFIG.hall.panels.forEach((p, i) => {
   grp.traverse(m => { if (m.isMesh) { m.userData.kind = 'shelf'; m.userData.shelf = { nx, nz }; pickables.push(m); } });
   // 받침대 가장자리 이름표
   const tagG = new THREE.Group(); tagG.rotation.y = yaw; tagG.position.set(0, PED_H + 0.055, 0); hubG.add(tagG);
-  const tag = basicPlane(1.4, 0.3, cardTexture(1.4, 0.3, [{ text: p.name, size: 40, color: '#cfccc4', weight: 700 }], { bg: '#2a2b31', ppm: 200, pad: 6 }));
+  const tag = basicPlane(1.4, 0.3, metalTagTexture(TAG_WORD[p.name] || p.name));
   tag.rotation.x = -Math.PI / 2; tag.position.set(0, 0, PED - 0.35); tagG.add(tag);   // 글씨 윗부분이 중앙을 향함 = 바깥에서 바르게 읽힘
 });
 // 모서리 틈: 벽 사이로 새어 나오는 간접조명

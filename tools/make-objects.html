@@ -44,23 +44,23 @@ function book(name, box, thick, spineSide, spineCol) {
   for (const yy of [0.0015, thick - 0.0015]) { const pl = new THREE.Mesh(new THREE.BoxGeometry(w + 0.002, 0.003, d + 0.002), bright(cover)); pl.position.y = yy; g.add(pl); }
   return g;
 }
-// 단무지: 용기를 뒤집어 놓은 모습 — 노란 반투명 바닥면이 위로, 테두리 턱과 홈 무늬
+// 단무지: 사진 속 뒤집힌 노란 반투명 용기 2개 — 갈비뼈 같은 테두리 턱 + 가운데 돋은 바닥판(재활용 마크)
 function danmuji() {
   const g = new THREE.Group(); g.name = '단무지';
-  const W = 0.078, D = 0.083, H = 0.032;
-  const plastic = std({ color: 0xf2c23a, roughness: 0.18, metalness: 0, transparent: true, opacity: 0.86 });
-  const deep = std({ color: 0xd79a12, roughness: 0.25, transparent: true, opacity: 0.9 });
-  const c = document.createElement('canvas'); c.width = c.height = 256; const q = c.getContext('2d'); q.fillStyle = '#f3c63c'; q.fillRect(0, 0, 256, 256);
-  q.strokeStyle = '#c99410'; q.lineWidth = 3; for (let i = 24; i < 256; i += 26) { q.beginPath(); q.moveTo(i, 28); q.lineTo(i, 228); q.stroke(); }
-  q.lineWidth = 5; q.strokeRect(14, 14, 228, 228); q.beginPath(); q.ellipse(128, 128, 70, 86, 0, 0, 6.3); q.stroke();
-  const top = std({ map: tex(c), roughness: 0.2, transparent: true, opacity: 0.9 });
-  for (let i = 0; i < 2; i++) {
+  const trays = [[727, 165, 907, 330], [730, 385, 905, 560]];
+  trays.forEach((b, i) => {
+    const full = crop(...b), W = 0.078, D = W * (b[3] - b[1]) / (b[2] - b[0]), fh = 0.012, ph = 0.016;
+    const px0 = 0.125, px1 = 0.79, py0 = 0.15, py1 = 0.76;
+    const pc = document.createElement('canvas'); pc.width = Math.round(full.width * (px1 - px0)); pc.height = Math.round(full.height * (py1 - py0));
+    pc.getContext('2d').drawImage(full, full.width * px0, full.height * py0, pc.width, pc.height, 0, 0, pc.width, pc.height);
+    const side = std({ color: 0xe9ae18, roughness: 0.2, transparent: true, opacity: 0.88 });
     const t = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), [plastic, plastic, top, plastic, plastic, plastic]); body.position.y = H / 2; t.add(body);
-    const lip = new THREE.Mesh(new THREE.BoxGeometry(W + 0.006, 0.005, D + 0.006), deep); lip.position.y = 0.0025; t.add(lip);   // 아래쪽 턱(뚜껑 쪽)
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(W - 0.014, 0.004, D - 0.014), deep); rim.position.y = H + 0.002; t.add(rim);   // 바닥 가장자리 단
-    t.position.z = (i === 0 ? -1 : 1) * D / 2; t.rotation.y = i === 0 ? 0.02 : -0.015; g.add(t);
-  }
+    const fl = new THREE.Mesh(new THREE.BoxGeometry(W, fh, D), [side, side, std({ map: tex(full), roughness: 0.2, transparent: true, opacity: 0.95 }), side, side, side]); fl.position.y = fh / 2; t.add(fl);
+    const pw = W * (px1 - px0), pd = D * (py1 - py0);
+    const pl = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, pd), [side, side, std({ map: tex(pc), roughness: 0.15, transparent: true, opacity: 0.96 }), side, side, side]);
+    pl.position.set(((px0 + px1) / 2 - 0.5) * W, fh + ph / 2, ((py0 + py1) / 2 - 0.5) * D); t.add(pl);
+    t.position.z = (i === 0 ? -1 : 1) * (D / 2 + 0.002); g.add(t);
+  });
   return g;
 }
 // 전시 팜플렛: 실제 표지 사진(보정본)을 그대로 입힘
