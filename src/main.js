@@ -368,7 +368,7 @@ const hubG = new THREE.Group(); hubG.rotation.y = HUB_ROT; world.add(hubG);
   t.position.set(0, PED_H + 0.02, 0); hubG.add(t);
   addOBB(0, 0, PED + 0.1, PED + 0.1, HUB_ROT);
 }
-const RAINBOW = [0xe53935, 0xfb8c00, 0xfdd835, 0x43a047, 0x1e88e5, 0x3949ab, 0x8e24aa];
+const RAINBOW = [0xe53935, 0xfb8c00, 0xfdd835, 0x43a047, 0x1e88e5, 0x3949ab, 0x6d4326, 0x141416];   // 빨주노초파남 + 갈색 + 검정
 const placeholders = {};       // 면별 자리표시 상자(모델이 들어오면 제거)
 const modalData = {};          // 클릭 확대용 데이터
 let pickId = 0;
@@ -408,8 +408,8 @@ CONFIG.hall.panels.forEach((p, i) => {
   // 받침대 위 자리표시(무지개 순서 상자) — 벽 앞, 받침대 가장자리 쪽. 3D 모델이 들어오면 대체
   const tx = nz, tz = -nx;   // 관람객 기준 왼쪽→오른쪽 방향(바깥에서 벽을 마주 볼 때)
   const grp = new THREE.Group();
-  for (let k = 0; k < 7; k++) {
-    const o = -1.2 + k * 0.4;   // k=0(빨강)이 왼쪽
+  for (let k = 0; k < RAINBOW.length; k++) {
+    const o = -1.4 + k * 0.4;   // k=0(빨강)이 왼쪽
     const m = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), new THREE.MeshStandardMaterial({ color: RAINBOW[k], roughness: 0.5, emissive: RAINBOW[k], emissiveIntensity: 0.25 }));
     m.position.set(nx * OBJ_D + tx * o, PED_H + 0.18, nz * OBJ_D + tz * o); grp.add(m);
   }
@@ -447,6 +447,22 @@ CONFIG.hall.panels.forEach((p, i) => {
       const [nx, nz] = FACES[m.face]; wrap.position.set(nx * OBJ_D, PED_H + 0.04, nz * OBJ_D); wrap.rotation.y = Math.atan2(nx, nz); hubG.add(wrap);
       if (placeholders[m.face]) { hubG.remove(placeholders[m.face]); delete placeholders[m.face]; }
     }, undefined, e => console.warn('GLB 로드 실패', m.file, e));
+  }
+}
+// 한유지 물건 8개: 한유지 쪽 받침대 위에 무지개 색 순서(빨·주·노·초·파·남·갈·검)로 실제 크기 그대로
+{
+  const ORDER = ['명상록', '도둑맞은집중력', '단무지', '보편타당한당신_팜플렛', '휴지', '수첩', '울장갑', '마우스'];
+  const face = CONFIG.hall.panels.find(p => p.name === '한유지'); const f = face && face.face;
+  if (f) {
+    const [nx, nz] = FACES[f], tx = nz, tz = -nx, gl2 = new GLTFLoader(), grp = new THREE.Group(); hubG.add(grp);
+    let left = ORDER.length;
+    ORDER.forEach((n, k) => gl2.load(encodeURI(`한유지 물건/${n}.glb`), g => {
+      const o = -1.4 + k * 0.4, obj = g.scene, bb = new THREE.Box3().setFromObject(obj), c = bb.getCenter(new THREE.Vector3());
+      obj.position.sub(new THREE.Vector3(c.x, bb.min.y, c.z));
+      const wrap = new THREE.Group(); wrap.add(obj);
+      wrap.position.set(nx * OBJ_D + tx * o, PED_H + 0.04, nz * OBJ_D + tz * o); wrap.rotation.y = Math.atan2(nx, nz); grp.add(wrap);
+      if (--left === 0 && placeholders[f]) { hubG.remove(placeholders[f]); delete placeholders[f]; }
+    }, undefined, e => console.warn('물건 로드 실패', n, e)));
   }
 }
 // 한유지 방 한가운데: 검은색·검회색 종이를 오려 겹쳐 붙인 2D 나무 (종이 질감, 3겹)
