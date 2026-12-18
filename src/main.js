@@ -13,7 +13,7 @@ const DEBUG_CAM = qs.get('cam');            // ?cam=x,z,yawDeg,pitchDeg&mode=fre
 const IS_MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 520;
 if (IS_MOBILE && !DEBUG_CAM) document.body.classList.add('is-mobile');
 
-const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: devicePixelRatio < 1.5, powerPreference: 'high-performance' });
 const pr = Math.min(devicePixelRatio, 2);   // 해상도 고정 (자동 조절은 화면 깜빡임을 만들어 제거)
 renderer.setPixelRatio(pr);
 renderer.setSize(innerWidth, innerHeight);
@@ -484,8 +484,8 @@ CONFIG.hall.panels.forEach((p, i) => {
       addCollider(x - wd * 0.3, x + wd * 0.3, z - wd * 0.3, z + wd * 0.3);
     });
   }
-  paperCut('./assets/objects/dog.png', 2.6, 2.63, rb.x1 + 7.2, rb.z1 + 2.2, rb.x1 + 1, rb.z1 + 8);
-  paperCut('./assets/objects/cat.png', 1.75, 1.86, rb.x1 + 3.3, rb.z1 + 2.0, rb.x1 + 1, rb.z1 + 8);
+  paperCut('./assets/objects/dog.png', 2.1, 1.81, rb.x1 + 7.2, rb.z1 + 2.2, rb.x1 + 1, rb.z1 + 8);
+  paperCut('./assets/objects/cat.png', 1.25, 1.32, rb.x1 + 3.3, rb.z1 + 2.0, rb.x1 + 1, rb.z1 + 8);
   spot(rb.x1 + 5.2, 6.2, rb.z1 + 6.2, rb.x1 + 5.2, 0.9, rb.z1 + 2.1, 0xfff1dc, 260, Math.PI / 5, 0.7);
 }
 
@@ -578,6 +578,22 @@ for (let i = 0; i < N; i++) {
     const r = tex.image.width / tex.image.height; ph.scale.set(1.9 * r / 2.53, 1, 1);
   });
   cavePhotos.push({ ph, card, z });
+}
+
+// 복도 사진 위: 간접조명 (실제 조명 개수는 늘리지 않고 빛나는 면으로 표현)
+{
+  const mkTex = (draw) => { const c = document.createElement('canvas'); c.width = c.height = 128; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); return t; };
+  const radial = mkTex(g => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,214,150,1)'); gr.addColorStop(0.45, 'rgba(255,190,120,.35)'); gr.addColorStop(1, 'rgba(255,170,100,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
+  const wash = mkTex(g => { const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(255,224,176,.9)'); gr.addColorStop(1, 'rgba(255,224,176,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
+  const add = (map, op) => new THREE.MeshBasicMaterial({ map, color: 0xffffff, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false });
+  const strip = new THREE.MeshBasicMaterial({ color: 0xffd9a0 });
+  for (let i = 0; i < N; i++) {
+    const z = PHOTO_Z0 - SP * i;
+    const bar = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 0.06), strip); bar.position.set(0, 3.2, z + 0.012); world.add(bar);        // 사진 위 얇은 빛 띠
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 0.95), add(wash, 0.5)); w.position.set(0, 3.2 - 0.475, z + 0.02); world.add(w);   // 사진 윗부분에 번지는 빛
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3.2), add(radial, 0.55)); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, TUN_H - 0.03, z); world.add(ceil);   // 천장에 퍼지는 빛
+    for (const sx of [-1, 1]) { const wl = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.6), add(radial, 0.42)); wl.rotation.y = -sx * Math.PI / 2; wl.position.set(sx * 2.47, 2.9, z); world.add(wl); }   // 양옆 벽에 번지는 빛
+  }
 }
 
 // 암막커튼: 굵게 접힌 무거운 벨벳
@@ -681,12 +697,16 @@ function openStartWall() {
   mode = 'busy'; updateStatus();
 }
 function openCurtain() {
-  swishSound(3.0, 220, 1600, 0.5);
+  swishSound(1.7, 240, 1700, 0.55);
   mode = 'busy';
-  tween(3.0, p => { for (const m of curtainPanels) m.scale.x = 1 - 0.88 * ease(p); }, () => {
+  tween(1.7, p => { for (const m of curtainPanels) m.scale.x = 1 - 0.88 * ease(p); }, () => {
     for (const m of curtainPanels) { const i = wallMeshes.indexOf(m); if (i >= 0) wallMeshes.splice(i, 1); const j = pickables.indexOf(m); if (j >= 0) pickables.splice(j, 1); }
-    mode = 'free'; updateStatus();
+    mode = 'intent'; updateStatus();      // 열린 뒤: 클릭하면 앞으로 걸어 들어가 본 전시장이 보임
   });
+}
+function enterHall() {           // 기획의도 공간을 지나 홀(본 전시장)로 천천히 이동
+  mode = 'busy'; try { controls.lock(); } catch (e) { }
+  moveTo(7.4, 3.6, () => { mode = 'free'; updateStatus(); }); updateStatus();
 }
 function retreat() {            // 복도에서 한 장 뒤로
   if (busy()) return;
@@ -704,6 +724,7 @@ function advance() {
     moveTo(standZ(caveK + 1), 1.25, () => { caveK++; mode = caveK >= N ? 'curtain' : 'cave'; updateStatus(); });
     updateStatus();
   } else if (mode === 'curtain') openCurtain();
+  else if (mode === 'intent') enterHall();
 }
 
 // ---------------------------------------------------------------- 입력 · 안내
@@ -718,12 +739,12 @@ addEventListener('keydown', e => {
   if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat) {
     e.preventDefault();
     if (modalOpen) return closeModal();
-    if (mode === 'wall' || mode === 'cave' || mode === 'curtain') advance();
+    if (mode === 'wall' || mode === 'cave' || mode === 'curtain' || mode === 'intent') advance();
     return;
   }
   if (e.code === 'KeyI' && !e.repeat && !modalOpen && started && camera.position.z > 16.2) { goIntent(); return;
   }
-  if ((e.code === 'KeyW' || e.code === 'ArrowUp') && !e.repeat && !modalOpen && (mode === 'wall' || mode === 'cave' || mode === 'curtain')) advance();
+  if ((e.code === 'KeyW' || e.code === 'ArrowUp') && !e.repeat && !modalOpen && (mode === 'wall' || mode === 'cave' || mode === 'curtain' || mode === 'intent')) advance();
   if ((e.code === 'KeyS' || e.code === 'ArrowDown') && !e.repeat && !modalOpen && cursorPhase()) retreat();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -765,8 +786,7 @@ document.addEventListener('click', e => {
     if (dragMoved) { dragMoved = false; return; }
     if (modalOpen) return closeModal();
     if (busy()) return;
-    const wasCurtain = mode === 'curtain';
-    advance(); if (wasCurtain) controls.lock();
+    advance();
     return;
   }
   if (!controls.isLocked) return;
@@ -783,7 +803,7 @@ $('modal').addEventListener('click', closeModal);
 function setStatus(t) { $('status').textContent = t; }
 function updateStatus() {
   const t = { wall: '클릭하면 시작합니다', cave: '클릭 · W · 휠↓ : 앞으로 · S · 휠↑ : 뒤로 · 마우스 끌기 : 둘러보기 · 왼쪽 위 버튼 : 기획의도',
-    curtain: '커튼을 클릭하면 열립니다', free: 'W A S D 이동 · Shift 달리기 · Tab·우클릭 : 지도로 이동 · 클릭 : 확대 · M 소리 · ESC 일시정지' }[mode] || '';
+    curtain: '커튼을 클릭하면 열립니다', intent: '클릭 · W : 앞으로 걸어 들어가 본 전시장으로', free: 'W A S D 이동 · Shift 달리기 · Tab·우클릭 : 지도로 이동 · 클릭 : 확대 · M 소리 · ESC 일시정지' }[mode] || '';
   setStatus(t);
 }
 let hintTick = 0, mapTick = 0;
@@ -846,8 +866,9 @@ function goIntent() {            // 커튼 앞으로 이동 → 커튼이 저절
   anims.length = 0; camera.fov = 70; camera.updateProjectionMatrix();
   camera.position.set(0, EYE, standZ(N)); camera.rotation.set(0, 0, 0); vel.set(0, 0, 0); stepSound();
   caveK = N;
-  if (mode !== 'free') { mode = 'curtain'; openCurtain(); }   // 아직 닫혀 있으면 자동으로 열기
-  controls.lock();                                              // 열린 뒤 바로 둘러볼 수 있게
+  if (controls.isLocked) controls.unlock();
+  if (curtainPanels[0].scale.x > 0.5) { mode = 'curtain'; openCurtain(); }   // 닫혀 있으면 자동으로 열림
+  else mode = 'intent';                                                       // 열린 뒤엔 클릭하면 본 전시장으로
 }
 $('go-intent').addEventListener('click', e => { e.stopPropagation(); goIntent(); });
 {
@@ -944,10 +965,30 @@ function moveFree(dt) {
 }
 
 // ---------------------------------------------------------------- 메인 루프
+const zoneLights = { hub: [], A: [], B: [], C: [], D: [], cave: [] };
+const zoneOf = (x, z) => z >= 10.5 ? 'cave' : x <= -10.3 ? (z < 0 ? 'A' : 'C') : x >= 10.3 ? (z < 0 ? 'B' : 'D') : 'hub';
+scene.traverse(o => { if (o.isPointLight || o.isSpotLight) zoneLights[zoneOf(o.position.x, o.position.z)].push(o); });
+let curZone = '';
+function applyZone(zn) {
+  const on = new Set(zoneLights[zn]);
+  if (zn === 'cave1') { zoneLights.cave.forEach(l => on.add(l)); zoneLights.hub.forEach(l => on.add(l)); }
+  else if (zn === 'cave2') zoneLights.cave.forEach(l => on.add(l));
+  else if (zn === 'hub') for (const k of 'ABCD') zoneLights[k].forEach(l => { if (l.isPointLight) on.add(l); });
+  else zoneLights.hub.forEach(l => on.add(l));
+  for (const k in zoneLights) zoneLights[k].forEach(l => { l.visible = on.has(l); });
+  curZone = zn;
+}
+const zoneNow = () => { const x = camera.position.x, z = camera.position.z; return z >= 24 ? 'cave2' : z >= 10.5 ? 'cave1' : zoneOf(x, z); };
+let warming = true;   // 입장 화면 뒤에서 구역별 조명 조합을 미리 준비 (이동 중 끊김 방지)
+(async () => {
+  try { for (const zn of ['hub', 'A', 'B', 'C', 'D', 'cave1', 'cave2']) { applyZone(zn); await (renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve(renderer.compile(scene, camera))); } } catch (e) { }
+  warming = false; applyZone(zoneNow());
+})();
 const clock = new THREE.Clock();
 let fogN = 40, fogF = 140;
 const fl = { t: 0, next: 45, m: 1 };   // 첫 깜빡임은 입장 45초 뒤, 이후 3분마다
 function step(dt) {
+  if (!warming) { const zn = zoneNow(); if (zn !== curZone) applyZone(zn); }
   for (let i = anims.length - 1; i >= 0; i--) {
     const a = anims[i]; a.t += dt; const p = Math.min(a.t / a.dur, 1); a.fn(p);
     if (p >= 1) { anims.splice(i, 1); a.done && a.done(); }
