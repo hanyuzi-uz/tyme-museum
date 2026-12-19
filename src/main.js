@@ -608,7 +608,7 @@ function exitAerial() {
 // 문 위 표지판 + 문턱 빛
 function sign(room, color, x, y, z, yaw) {
   const rc = CONFIG.rooms[room];
-  const p = basicPlane(3.6, 1.1, cardTexture(3.6, 1.1, [{ text: `<${rc.title || '제목 미정'}>`, size: 62, color, weight: 700, gap: 4 }, { text: rc.artist, size: 50, color: '#e4e1d8' }], { bg: 'rgba(0,0,0,0)', ppm: 200, pad: 10 }), { transparent: true });
+  const p = basicPlane(3.6, 1.1, cardTexture(3.6, 1.1, [{ text: `<${rc.title || '제목 미정'}>`, size: (rc.title || '').length > 12 ? 40 : 62, color, weight: 700, gap: 4 }, { text: rc.artist, size: 50, color: '#e4e1d8' }], { bg: 'rgba(0,0,0,0)', ppm: 200, pad: 10 }), { transparent: true });
   p.position.set(x, y, z); p.rotation.y = yaw; world.add(p);
 }
 sign('A', '#e0584d', -9.78, 5.2, -5, Math.PI / 2);
