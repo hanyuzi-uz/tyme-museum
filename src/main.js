@@ -612,7 +612,7 @@ function sign(room, color, x, y, z, yaw) {
   p.position.set(x, y, z); p.rotation.y = yaw; world.add(p);
 }
 sign('A', '#e0584d', -9.78, 5.2, -5, Math.PI / 2);
-sign('C', '#b4b6be', -9.78, 5.2, 5, Math.PI / 2);
+sign('C', '#8fa8ff', -9.78, 5.2, 5, Math.PI / 2);
 sign('B', '#3fb8b0', 9.78, 5.2, -5, -Math.PI / 2);
 sign('D', '#b4b6be', 9.78, 5.2, 5, -Math.PI / 2);
 
@@ -709,6 +709,51 @@ for (const [k, r] of Object.entries(RB)) {
   bx(mx_, CY + PH / 2 + FT / 2, zc, DEPTH, FT, PW + FT * 2); bx(mx_, CY - PH / 2 - FT / 2, zc, DEPTH, FT, PW + FT * 2);
   bx(mx_, CY, zc - PW / 2 - FT / 2, DEPTH, PH, FT); bx(mx_, CY, zc + PW / 2 + FT / 2, DEPTH, PH, FT);
   bx(wx - DEPTH / 2, 0.275, zc, DEPTH + 0.6, 0.55, PW + 1.2);          // 아래 갈색 받침(소품 놓는 자리)
+}
+
+
+// 박민호 방 <경계 없는 방>(시안 참고): 짙은 남색 모래 바닥 · 반투명 다층 커튼 · 가운데 유리길(하부 은은한 푸른 간접광) · 끝벽 커튼을 열어 작품 영역
+{
+  const rc_ = RB.C, CZ = (rc_.z1 + rc_.z2) / 2, XA = rc_.x1 + 0.35, XB = rc_.x2 - 0.45, WALK_W = 2.4, GL_Y = 0.3;
+  // 바닥: 클라인 블루 모래(미세 입자)
+  const fc = document.createElement('canvas'); fc.width = fc.height = 512; const fg = fc.getContext('2d'); fg.fillStyle = '#0a1a78'; fg.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 26000; i++) { const v = Math.random(); fg.fillStyle = v < 0.5 ? `rgba(40,80,220,${0.10 + Math.random() * 0.25})` : `rgba(2,8,50,${0.15 + Math.random() * 0.3})`; fg.fillRect(Math.random() * 512, Math.random() * 512, 1 + Math.random() * 2.2, 1 + Math.random() * 2.2); }
+  const ft = new THREE.CanvasTexture(fc); ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.repeat.set(6, 5); ft.colorSpace = THREE.SRGBColorSpace; ft.anisotropy = MAXANISO;
+  const fl_ = new THREE.Mesh(new THREE.PlaneGeometry(rc_.x2 - rc_.x1 - 0.4, rc_.z2 - rc_.z1 - 0.4), new THREE.MeshStandardMaterial({ map: ft, bumpMap: ft, bumpScale: 1.5, roughness: 1, color: 0x3c4476, emissive: 0x01041a }));
+  fl_.rotation.x = -Math.PI / 2; fl_.position.set((rc_.x1 + rc_.x2) / 2, 0.012, CZ); world.add(fl_);
+  // 유리길: 종잔 유리판 + 금속 볼트 + 하부 푸른 간접광(양옆으로 번짐)
+  const N_ = 6, SEG = (XB - 0.6 - XA - 0.4) / N_, gx0 = XA + 0.4;
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x7fa8d0, transparent: true, opacity: 0.2, roughness: 0.04, metalness: 0, side: THREE.DoubleSide, depthWrite: false, emissive: 0x0a1a3a });
+  const steel = new THREE.MeshStandardMaterial({ color: 0xaab3c4, roughness: 0.3, metalness: 0.8 });
+  const edgeM = new THREE.MeshBasicMaterial({ color: 0x9cc2ff, transparent: true, opacity: 0.5 });
+  for (let i = 0; i < N_; i++) {
+    const cx_ = gx0 + SEG * (i + 0.5);
+    const pn = new THREE.Mesh(new THREE.BoxGeometry(SEG - 0.04, 0.05, WALK_W), glass); pn.position.set(cx_, GL_Y, CZ); world.add(pn);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.3, 12), steel); b.position.set(cx_ + sx * (SEG / 2 - 0.12), GL_Y - 0.12, CZ + sz * (WALK_W / 2 - 0.1)); world.add(b); }
+    for (const sz of [-1, 1]) { const e = new THREE.Mesh(new THREE.BoxGeometry(SEG - 0.04, 0.012, 0.014), edgeM); e.position.set(cx_, GL_Y + 0.028, CZ + sz * WALK_W / 2); world.add(e); }
+    const ln = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, WALK_W), edgeM); ln.position.set(gx0 + SEG * i, GL_Y + 0.028, CZ); if (i) world.add(ln);
+  }
+  const glc = document.createElement('canvas'); glc.width = 16; glc.height = 128; const gg = glc.getContext('2d'); const grd = gg.createLinearGradient(0, 0, 0, 128); grd.addColorStop(0, 'rgba(80,130,255,.75)'); grd.addColorStop(0.35, 'rgba(60,100,255,.35)'); grd.addColorStop(1, 'rgba(40,70,255,0)'); gg.fillStyle = grd; gg.fillRect(0, 0, 16, 128);
+  const glowM = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(glc), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  for (const sz of [-1, 1]) { const gp = new THREE.Mesh(new THREE.PlaneGeometry(SEG * N_, 2.0), glowM); gp.rotation.x = -Math.PI / 2; gp.rotation.z = sz > 0 ? 0 : Math.PI; gp.position.set(gx0 + SEG * N_ / 2, 0.03, CZ + sz * (WALK_W / 2 + 1.0)); world.add(gp); }
+  for (const x of [XA + 3.0, XA + 6.5]) point(x, 0.45, CZ, 0x3d63ff, 14, 5.5);   // 하부 푸른 간접광(방 밖으로 새지 않게 짧게)
+  // 반투명 다층 커튼
+  const mkCurtain = (len, h, folds, amp, phase, op) => {
+    const g = new THREE.PlaneGeometry(len, h, Math.round(len * 14), 6), pa = g.attributes.position;
+    for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), y = pa.getY(i); pa.setZ(i, Math.sin(x / len * folds * Math.PI * 2 + phase) * amp * (0.6 + 0.4 * (y / h + 0.5))); }
+    g.computeVertexNormals();
+    return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x7f8db0, emissive: 0x0b1538, transparent: true, opacity: op, roughness: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+  };
+  const CH = ROOM_H - 0.3, CLEN = XB - XA;
+  for (let L = 0; L < 3; L++) for (const side of [-1, 1]) {
+    const m = mkCurtain(CLEN, CH, 14 + L * 3, 0.12, L * 1.7 + (side > 0 ? 2 : 0), 0.2 - L * 0.03);
+    m.position.set((XA + XB) / 2, CH / 2 + 0.05, side < 0 ? rc_.z1 + 0.3 + L * 0.2 : rc_.z2 - 0.3 - L * 0.2); world.add(m);
+  }
+  // 끝벽: 커튼을 열어 둔 작품 설치 영역 (가운데 5.4m 개방)
+  for (let L = 0; L < 3; L++) for (const side of [-1, 1]) {
+    const len = 2.1 - L * 0.05, m = mkCurtain(len, CH, 6 + L, 0.14, L * 1.3, 0.28 - L * 0.04); m.rotation.y = Math.PI / 2;
+    m.position.set(rc_.x1 + 0.32 + L * 0.2, CH / 2 + 0.05, side < 0 ? rc_.z1 + 0.35 + len / 2 : rc_.z2 - 0.35 - len / 2); world.add(m);
+  }
 }
 
 // ---------------------------------------------------------------- 동굴: 시작 벽 · 사진 · 커튼
