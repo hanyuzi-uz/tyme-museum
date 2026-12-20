@@ -387,7 +387,7 @@ const hubG = new THREE.Group(); hubG.rotation.y = HUB_ROT; world.add(hubG);
   addOBB(0, 0, PED + 0.1, PED + 0.1, HUB_ROT);
 }
 const RAINBOW = [0xe53935, 0xfb8c00, 0xfdd835, 0x43a047, 0x1e88e5, 0x3949ab, 0x6d4326, 0x141416];   // 빨주노초파남 + 갈색 + 검정
-const TAG_WORD = { '한유지': '단순함', '장태원': '소확행' };   // 이름표에 이름 대신 작품을 설명하는 단어
+const TAG_WORD = { '한유지': '단순함', '장태원': '소확행', '권은영': '일상의 아름다움' };   // 이름표에 이름 대신 작품을 설명하는 단어
 // 브러시드 메탈 명판 (검은 각인 글씨)
 function metalTagTexture(word) {
   const W = 1400, H = 300, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
@@ -397,7 +397,7 @@ function metalTagTexture(word) {
   for (let i = 0; i < 1400; i++) { const y = rn() * H; g.strokeStyle = rn() < 0.5 ? `rgba(255,255,255,${0.05 + rn() * 0.12})` : `rgba(60,64,72,${0.04 + rn() * 0.08})`; g.lineWidth = 1; g.beginPath(); g.moveTo(rn() * W * 0.3, y); g.lineTo(W * (0.6 + rn() * 0.4), y + (rn() - 0.5) * 2); g.stroke(); }
   g.fillStyle = '#1b1c1f'; g.fillRect(0, H - 8, W, 8); g.fillRect(0, 0, W, 5);
   g.textBaseline = 'alphabetic'; g.fillStyle = '#34363b'; g.font = `400 34px ${FONT}`; g.textAlign = 'left'; g.fillText('TYME 미술관', 40, 64);
-  g.textAlign = 'right'; g.font = `700 150px ${FONT}`;
+  g.textAlign = 'right'; let fs = 150; g.font = `700 ${fs}px ${FONT}`; while (g.measureText(word).width > W - 130 && fs > 60) { fs -= 6; g.font = `700 ${fs}px ${FONT}`; }   // 긴 단어는 명패 폭에 맞춰 줄임
   g.fillStyle = 'rgba(255,255,255,.55)'; g.fillText(word, W - 52 + 3, 244 + 3); g.fillStyle = '#16171a'; g.fillText(word, W - 52, 244);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAXANISO; return t;
 }
@@ -429,17 +429,16 @@ CONFIG.hall.panels.forEach((p, i) => {
     let w = maxH * r, h = maxH; if (w > maxW) { w = maxW; h = maxW / r; }
     photo.scale.set(w / 3.0, h / 1.9, 1);
   });
-  registerPick(photo, 'hall', { img: p.photo, title: p.title ? `${p.title} — ${p.name}` : p.name, text: intent.split(/(?<=[.!?。][\"”’']?)\s+/).join('\n\n') });
+  registerPick(photo, 'hall', { img: p.photo, title: p.name, text: intent.split(/(?<=[.!?。][\"”’']?)\s+/).join('\n\n') });
   const cardW = 3.0, cardH = intent.length > 200 ? 1.85 : 1.5;
   const sents = intent.split(/(?<=[.!?。][\"”’']?)\s+/).filter(Boolean), long_ = intent.length > 60;   // 긴 소개글은 문장마다 끊어 작게·읽기 좋게
   const card = basicPlane(cardW, cardH, cardTexture(cardW, cardH, [
-    { text: p.title || p.name, size: long_ ? 44 : 54, gap: p.title ? 6 : (long_ ? 14 : 10), weight: 700 },
-    ...(p.title ? [{ text: p.name, size: 22, color: '#8f8c84', gap: 14 }] : []),
+    { text: p.name, size: long_ ? 44 : 54, gap: long_ ? 14 : 10, weight: 700 },
     ...(long_ ? sents.map(t => ({ text: t, size: intent.length > 200 ? 20 : 21, color: '#d6d2c8', gap: 14, balance: true })) : [{ text: intent, size: 34, color: '#d6d2c8' }])], { bg: '#121216', border: '#3a3a40', ppm: 260, pad: long_ ? 40 : 28, padX: 44 }));
   card.position.set(px, 3.0 - cardH / 2 - (cardH > 1.6 ? 0 : -0.0), pz); card.rotation.y = yaw; hubG.add(card);
   { const [wx_, wz_] = L2W(nx * (off + 5.5), nz * (off + 5.5)), [tx_, tz_] = L2W(px, pz);   // 벽의 사진·카드를 비추는 스포트
     spot(wx_, 8.6, wz_, tx_, 3.0, tz_, 0xfff2e0, 260, Math.PI / 11, 0.9); }
-  registerPick(card, 'hall', { img: p.photo, title: p.title ? `${p.title} — ${p.name}` : p.name, text: sents.join('\n\n') });
+  registerPick(card, 'hall', { img: p.photo, title: p.name, text: sents.join('\n\n') });
   // 받침대 위 자리표시(무지개 순서 상자) — 벽 앞, 받침대 가장자리 쪽. 3D 모델이 들어오면 대체
   const tx = nz, tz = -nx;   // 관람객 기준 왼쪽→오른쪽 방향(바깥에서 벽을 마주 볼 때)
   const grp = new THREE.Group();
@@ -486,13 +485,13 @@ CONFIG.hall.panels.forEach((p, i) => {
   }
 }
 // 받침대 위 3D 물건: 해당 작가 쪽 받침대에 색 순서대로 간격 없이 한 줄로 (flat=true면 얇은 스캔은 눕혀서 놓음)
-const SHRINK = { '플래너': 0.7 };   // 물건별 크기 보정
+const SHRINK = { '플래너': 0.7, 'The_Great_Gatsby_Book_3D': 0.7 };   // 물건별 크기 보정
 function placeShelf(person, dir, ORDER, K, flat, upright = [], lie = []) {
   const face = CONFIG.hall.panels.find(p => p.name === person); const f = face && face.face;
   if (f) {
     const OBJ_K = K, shelfInfo = { nx: FACES[f][0], nz: FACES[f][1] }, [nx, nz] = FACES[f], tx = nz, tz = -nx, gl2 = new GLTFLoader(), grp = new THREE.Group(); hubG.add(grp);
     Promise.all(ORDER.map(n => new Promise(res => gl2.load(encodeURI(`${dir}/${n}.glb`), g => res(g.scene), undefined, e => { console.warn('물건 로드 실패', n, e); res(null); })))).then(objs => {
-      const list = objs.map((o_, i_) => o_ && { o_, nm: ORDER[i_], up: upright.includes(ORDER[i_]) ? (ORDER[i_] === '코카콜라제로라벨' ? -1 : 1) : 0, lay: lie.includes(ORDER[i_]) }).filter(Boolean).map(({ o_: obj, nm, up, lay }) => { if (SHRINK[nm]) obj.scale.multiplyScalar(SHRINK[nm]); if (flat || lay) { const b0 = new THREE.Box3().setFromObject(obj), sz = b0.getSize(new THREE.Vector3()); if (lay || sz.z < 0.5 * Math.min(sz.x, sz.y)) { const pv = new THREE.Group(); pv.add(obj); obj.rotation.x = -Math.PI / 2; obj = pv; } }
+      const list = objs.map((o_, i_) => o_ && { o_, nm: ORDER[i_], up: upright.includes(ORDER[i_]) ? (['코카콜라제로라벨', 'GelatoCard'].includes(ORDER[i_]) ? -1 : 1) : 0, lay: lie.includes(ORDER[i_]) }).filter(Boolean).map(({ o_: obj, nm, up, lay }) => { if (SHRINK[nm]) obj.scale.multiplyScalar(SHRINK[nm]); if (flat || lay) { const b0 = new THREE.Box3().setFromObject(obj), sz = b0.getSize(new THREE.Vector3()); if (lay || sz.z < 0.5 * Math.min(sz.x, sz.y)) { const pv = new THREE.Group(); pv.add(obj); obj.rotation.x = -Math.PI / 2; obj = pv; } }
         if (up) { const rg = new THREE.Group(); rg.add(obj); obj.rotation.y += up * Math.PI / 2; obj = rg; }   // 세로로 세워 배치(길이 방향이 앞뒤)
         const bb = new THREE.Box3().setFromObject(obj), c = bb.getCenter(new THREE.Vector3()); obj.position.sub(new THREE.Vector3(c.x, bb.min.y, c.z)); return { obj, w: (bb.max.x - bb.min.x) * OBJ_K }; });
       list.forEach(({ obj }) => obj.traverse(m => {
@@ -518,7 +517,7 @@ function placeShelf(person, dir, ORDER, K, flat, upright = [], lie = []) {
 }
 placeShelf('한유지', '한유지 물건', ['명상록', '도둑맞은집중력', '단무지', '보편타당한당신_팜플렛', '휴지', '수첩', '울장갑', '마우스'], 3.2, false);
 placeShelf('장태원', '장태원 물건', ['코카콜라제로라벨', '이음카드', '리필심', '카누스틱', '펜뚜껑_하늘', '하트책갈피', '펜뚜껑_보라', '펜뚜껑_분홍', '플래너'], 5.5, true, ['코카콜라제로라벨', '리필심'], ['펜뚜껑_하늘', '펜뚜껑_보라', '펜뚜껑_분홍']);   // 원본 사진 순서·자세 그대로(모두 눕힘)
-placeShelf('박민호', '박민호 물건', ['LushLove', 'Keychain', 'GelatoCard', 'ImVita', 'EvahPirazzi', 'ATEX', 'Benton', 'Florizine'], 5, false, ['Keychain'], ['LushLove', 'ImVita', 'ATEX', 'Benton', 'Florizine']);   // 원본 사진 순서(왼쪽→오른쪽)
+placeShelf('박민호', '박민호 물건', ['LushLove', 'Keychain', 'GelatoCard', 'ImVita', 'EvahPirazzi', 'ATEX', 'Benton', 'Florizine'], 5, false, ['Keychain', 'GelatoCard'], ['LushLove', 'ImVita', 'Benton', 'Florizine']);   // 원본 사진 순서(왼쪽→오른쪽)
 placeShelf('권은영', '권은영 물건', ['Coldaewon_Cold_Q_Syrup_3D', 'MiseEnScene_Perfect_Serum_3D', 'LactoFit_Gold_3D', 'BRINGGREEN_Oil_Control_Paper_3D', 'OSULLOC_Honey_Pear_Tea_3D', 'The_Great_Gatsby_Book_3D', 'Korean_Passport_3D', 'Purple_Foam_Earplugs_3D', 'CASIO_Calculator_Closed_Cover_3D'], 5, true, ['Coldaewon_Cold_Q_Syrup_3D', 'LactoFit_Gold_3D', 'Purple_Foam_Earplugs_3D'], ['MiseEnScene_Perfect_Serum_3D', 'Purple_Foam_Earplugs_3D']);   // 원본 사진 순서, 얇은 물건은 눕힘
 // 받침대 위 물건 클릭 → 항공(위에서 내려다보기) 시점. 눈에 안 보이는 큰 클릭 영역을 줄 전체에 둠
 for (const p of CONFIG.hall.panels) {
