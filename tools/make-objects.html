@@ -101,13 +101,13 @@ function tissue() {
 }
 // 남색 점박이 수첩: 모서리가 둥글고 도톰한 진짜 3D 덩어리(윗·아랫면에 사진 무늬)
 function notebook() {
-  const b = [1235, 210, 1560, 565], w = (b[2] - b[0]) * S, d = (b[3] - b[1]) * S, cover = tex(crop(...b));
+  const b = [1298, 236, 1556, 538], w = (b[2] - b[0]) * S, d = (b[3] - b[1]) * S, cover = tex(crop(...b));
   const bs = 0.0045, rr = 0.012, sh = new THREE.Shape(), X = w / 2 - bs, Y = d / 2 - bs;
   sh.moveTo(-X + rr, -Y); sh.lineTo(X - rr, -Y); sh.quadraticCurveTo(X, -Y, X, -Y + rr); sh.lineTo(X, Y - rr); sh.quadraticCurveTo(X, Y, X - rr, Y); sh.lineTo(-X + rr, Y); sh.quadraticCurveTo(-X, Y, -X, Y - rr); sh.lineTo(-X, -Y + rr); sh.quadraticCurveTo(-X, -Y, -X + rr, -Y);
   const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.014, bevelEnabled: true, bevelThickness: bs, bevelSize: bs, bevelSegments: 5, curveSegments: 10 });
   geo.translate(0, 0, 0); const pos = geo.attributes.position, uv = geo.attributes.uv;
   for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / w + 0.5, pos.getY(i) / d + 0.5);
-  const top = std({ map: cover, emissiveMap: cover, emissive: new THREE.Color(0.5, 0.5, 0.5), roughness: 0.95 }), navy = std({ color: 0x1b2a55, emissive: 0x0a1230, roughness: 0.95 });
+  const top = std({ map: cover, emissiveMap: cover, emissive: new THREE.Color(0.5, 0.5, 0.5), roughness: 0.95 }), navy = top;   // 옆면도 같은 천 무늬(테두리 선 없이 이어지게)
   const m = new THREE.Mesh(geo, [top, navy]); m.rotation.x = -Math.PI / 2; m.position.y = bs;
   const g = new THREE.Group(); g.name = '수첩'; g.add(m); return g;
 }

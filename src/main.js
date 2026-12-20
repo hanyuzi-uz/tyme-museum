@@ -429,16 +429,17 @@ CONFIG.hall.panels.forEach((p, i) => {
     let w = maxH * r, h = maxH; if (w > maxW) { w = maxW; h = maxW / r; }
     photo.scale.set(w / 3.0, h / 1.9, 1);
   });
-  registerPick(photo, 'hall', { img: p.photo, title: p.name, text: intent.split(/(?<=[.!?。][\"”’']?)\s+/).join('\n\n') });
+  registerPick(photo, 'hall', { img: p.photo, title: p.title ? `${p.title} — ${p.name}` : p.name, text: intent.split(/(?<=[.!?。][\"”’']?)\s+/).join('\n\n') });
   const cardW = 3.0, cardH = intent.length > 200 ? 1.85 : 1.5;
   const sents = intent.split(/(?<=[.!?。][\"”’']?)\s+/).filter(Boolean), long_ = intent.length > 60;   // 긴 소개글은 문장마다 끊어 작게·읽기 좋게
   const card = basicPlane(cardW, cardH, cardTexture(cardW, cardH, [
-    { text: p.name, size: long_ ? 44 : 54, gap: long_ ? 14 : 10, weight: 700 },
+    { text: p.title || p.name, size: long_ ? 44 : 54, gap: p.title ? 6 : (long_ ? 14 : 10), weight: 700 },
+    ...(p.title ? [{ text: p.name, size: 22, color: '#8f8c84', gap: 14 }] : []),
     ...(long_ ? sents.map(t => ({ text: t, size: intent.length > 200 ? 20 : 21, color: '#d6d2c8', gap: 14, balance: true })) : [{ text: intent, size: 34, color: '#d6d2c8' }])], { bg: '#121216', border: '#3a3a40', ppm: 260, pad: long_ ? 40 : 28, padX: 44 }));
   card.position.set(px, 3.0 - cardH / 2 - (cardH > 1.6 ? 0 : -0.0), pz); card.rotation.y = yaw; hubG.add(card);
   { const [wx_, wz_] = L2W(nx * (off + 5.5), nz * (off + 5.5)), [tx_, tz_] = L2W(px, pz);   // 벽의 사진·카드를 비추는 스포트
     spot(wx_, 8.6, wz_, tx_, 3.0, tz_, 0xfff2e0, 260, Math.PI / 11, 0.9); }
-  registerPick(card, 'hall', { img: p.photo, title: p.name, text: sents.join('\n\n') });
+  registerPick(card, 'hall', { img: p.photo, title: p.title ? `${p.title} — ${p.name}` : p.name, text: sents.join('\n\n') });
   // 받침대 위 자리표시(무지개 순서 상자) — 벽 앞, 받침대 가장자리 쪽. 3D 모델이 들어오면 대체
   const tx = nz, tz = -nx;   // 관람객 기준 왼쪽→오른쪽 방향(바깥에서 벽을 마주 볼 때)
   const grp = new THREE.Group();

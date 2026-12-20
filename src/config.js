@@ -36,7 +36,7 @@ export const CONFIG = {
     wallT: 0.4,      // [구조] 벽 두께(m)
     wallH: 6,        // [구조] 검은 벽 높이(m)
     panels: [
-      { face: 'N', name: '권은영', photo: 'assets/hall-photos/1.jpg' },
+      { face: 'N', name: '권은영', title: '일상의 아름다움', photo: 'assets/hall-photos/1.jpg' },
       { face: 'E', name: '한유지', photo: 'assets/hall-photos/4.jpg' },
       { face: 'S', name: '장태원', photo: 'assets/hall-photos/3.jpg' },
       { face: 'W', name: '박민호', photo: 'assets/hall-photos/2.jpg' },
