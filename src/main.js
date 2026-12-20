@@ -1268,10 +1268,11 @@ function step(dt) {
   if (mode === 'free' && controls.isLocked && !modalOpen && !busy() && !aerial) moveFree(dt);
   // 사진을 통과할 때 흐려짐
   const cz = camera.position.z;
-  const dNear = Math.min(...cavePhotos.map(c => Math.abs(cz - c.z)));
+  const fwd = c => (c.z <= cz + 0.5 ? Math.abs(cz - c.z) : 99);   // 이미 지나온(뒤쪽) 사진은 '가장 가까운 사진' 계산에서 제외
+  const dNear = Math.min(...cavePhotos.map(fwd));
   for (const c of cavePhotos) {
     const d = Math.abs(cz - c.z); const o = d < 1.3 ? 0.18 + 0.82 * (d / 1.3) : 1;
-    const cf = Math.max(0, Math.min(1, (dNear + 1.0 - d) / 1.0));   // 가장 가까운 사진의 설명만 보이고, 다음·이전 사진의 글자는 숨김
+    const cf = Math.max(0, Math.min(1, (dNear + 1.0 - fwd(c)) / 1.0));   // 가장 가까운 사진의 설명만 보이고, 다음·이전 사진의 글자는 숨김
     c.ph.material.opacity = o; c.card.material.opacity = o * cf; c.card.visible = cf > 0.01;
   }
   { const d = Math.abs(cz - PART_Z), o = d < 1.6 ? 0.1 + 0.9 * (d / 1.6) : 1; for (const m of partMats) m.opacity = o; }   // 기획의도 벽은 가까이 가면 투명해져 통과
