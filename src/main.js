@@ -517,6 +517,8 @@ function placeShelf(person, dir, ORDER, K, flat, upright = [], lie = []) {
 }
 placeShelf('한유지', '한유지 물건', ['명상록', '도둑맞은집중력', '단무지', '보편타당한당신_팜플렛', '휴지', '수첩', '울장갑', '마우스'], 3.2, false);
 placeShelf('장태원', '장태원 물건', ['코카콜라제로라벨', '이음카드', '리필심', '카누스틱', '펜뚜껑_하늘', '하트책갈피', '펜뚜껑_보라', '펜뚜껑_분홍', '플래너'], 5.5, true, ['코카콜라제로라벨', '리필심'], ['펜뚜껑_하늘', '펜뚜껑_보라', '펜뚜껑_분홍']);   // 원본 사진 순서·자세 그대로(모두 눕힘)
+placeShelf('박민호', '박민호 물건', ['LushLove', 'Keychain', 'GelatoCard', 'ImVita', 'EvahPirazzi', 'ATEX', 'Benton', 'Florizine'], 5, false);   // 원본 사진 순서(왼쪽→오른쪽)
+placeShelf('권은영', '권은영 물건', ['Coldaewon_Cold_Q_Syrup_3D', 'MiseEnScene_Perfect_Serum_3D', 'LactoFit_Gold_3D', 'BRINGGREEN_Oil_Control_Paper_3D', 'OSULLOC_Honey_Pear_Tea_3D', 'The_Great_Gatsby_Book_3D', 'Korean_Passport_3D', 'Purple_Foam_Earplugs_3D', 'CASIO_Calculator_Closed_Cover_3D'], 5, true);   // 원본 사진 순서, 얇은 물건은 눕힘
 // 받침대 위 물건 클릭 → 항공(위에서 내려다보기) 시점. 눈에 안 보이는 큰 클릭 영역을 줄 전체에 둠
 for (const p of CONFIG.hall.panels) {
   const [nx, nz] = FACES[p.face];
