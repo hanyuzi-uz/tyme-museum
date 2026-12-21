@@ -302,6 +302,7 @@ for (const [k, r] of Object.entries(RB)) floor((r.x1 + r.x2) / 2, (r.z1 + r.z2) 
 floor(0, 13, 8, 6, 'rock');
 floor(0, (16 + TUN_END) / 2, 5, TUN_END - 16, 'rock');
 ceiling(0, 0, 20, 20, HUB_H);
+const SKYREF = {};   // 한유지 방 하늘(날씨 연동용 참조)
 function skyWindow(x, z, w, d, y) {   // 어두운 천장에 큰 창이 뚫려 있고, 그 너머로 진짜 하늘 + 햇빛이 쏟아짐
   const HW = 6.3, HD = 4.8, OX = 0.6;               // 창 반폭, 반깊이, 중심 x 오프셋
   const shape = new THREE.Shape(); shape.moveTo(-w / 2, -d / 2); shape.lineTo(w / 2, -d / 2); shape.lineTo(w / 2, d / 2); shape.lineTo(-w / 2, d / 2); shape.closePath();
@@ -323,11 +324,12 @@ function skyWindow(x, z, w, d, y) {   // 어두운 천장에 큰 창이 뚫려 �
   const sky = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), new THREE.MeshBasicMaterial({ map: t, fog: false, side: THREE.DoubleSide }));
   sky.rotation.x = Math.PI / 2; sky.position.set(wx - 4, y + 14, z); world.add(sky);
   // 햇빛: 창에서 비스듬히 내려오는 조명 + 은은한 빛줄기
-  spot(wx - 5.5, y + 6.0, z - 2.0, wx + 3.0, 0, z + 0.6, 0xfff0d0, 520, Math.PI / 5, 0.75);
-  spot(wx - 2.0, y + 4.0, z + 1.0, wx + 1.0, 0, z, 0xfff6e0, 160, Math.PI / 3.2, 0.95);   // 창 전체에서 번지는 하늘빛
+  const skyL1 = spot(wx - 5.5, y + 6.0, z - 2.0, wx + 3.0, 0, z + 0.6, 0xfff0d0, 520, Math.PI / 5, 0.75);
+  const skyL2 = spot(wx - 2.0, y + 4.0, z + 1.0, wx + 1.0, 0, z, 0xfff6e0, 160, Math.PI / 3.2, 0.95);   // 창 전체에서 번지는 하늘빛
   const ac = document.createElement('canvas'); ac.width = 4; ac.height = 128; const ag = ac.getContext('2d'); const agr = ag.createLinearGradient(0, 0, 0, 128); agr.addColorStop(0, '#ffffff'); agr.addColorStop(1, '#000000'); ag.fillStyle = agr; ag.fillRect(0, 0, 4, 128);
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 4.2, y, 40, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0c8, alphaMap: new THREE.CanvasTexture(ac), transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   beam.position.set(wx + 0.6, y / 2, z + 0.2); beam.rotation.z = 0.12; beam.rotation.x = -0.1; world.add(beam);
+  Object.assign(SKYREF, { skyMat: sky.material, lights: [skyL1, skyL2], I: [skyL1.intensity, skyL2.intensity], beamMat: beam.material, beamOp: beam.material.opacity });
 }
 function skyCeiling(x, z, w, d, y) {   // 그림 속 하늘: 푸른 바탕 + 붓터치 흰 구름(분홍빛 섞임)
   const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * d / w); const g = c.getContext('2d');
@@ -625,6 +627,8 @@ sign('D', '#b4b6be', 9.78, 5.2, 5, -Math.PI / 2);
 
 // ---------------------------------------------------------------- 전시실 작품(영상/이미지)
 const videos = [];
+const animCbs = [];   // 매 프레임 호출되는 연출 함수들
+let roomBVideo = null;
 for (const [k, r] of Object.entries(RB)) {
   const rc = CONFIG.rooms[k];
   const east = r.far === 'E';
@@ -730,8 +734,128 @@ for (const [k, r] of Object.entries(RB)) {
     const fm = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.8 }), FW = 0.16;   // 얇은 검은 창틀
     const fb = (px, py, sx, sy) => { const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, 0.1), fm); b.position.set(px, py, -0.2); world.add(b); };
     fb(cx, WIN.y1 - FW / 2, ww + FW * 2, FW); fb(cx, WIN.y2 + FW / 2, ww + FW * 2, FW); fb(WIN.x1 - FW / 2, cy, FW, wh); fb(WIN.x2 + FW / 2, cy, FW, wh);
-    videos.push({ v, room: rb, restart: true });
+    const VB = { v, room: rb, restart: true }; roomBVideo = VB; videos.push(VB);
+    // 입장하자마자 바로 재생되도록: 접속 후 영상을 통째로 미리 받아 두었다가(메모리), 방 밖에 있을 때 교체
+    if (!IS_MOBILE) setTimeout(() => { fetch(wk.src).then(r => r.ok ? r.blob() : Promise.reject()).then(b => { VB.blobUrl = URL.createObjectURL(b); }).catch(() => { }); }, 2500);
   }
+}
+
+// 한유지 방: 영상과 같은 날씨(맑음 → 비 → 맑음) + 하늘을 나는 종이 새
+{
+  const rb = RB.B, VBv = () => roomBVideo;
+  const RX0 = 20.4, RX1 = 24.2, RZ0 = -10.4, RZ1 = -1.8, TOP = (rb.h || 9) + 0.2;   // 비는 창(영상) 앞을 피해 나무 쪽 구간(x 20.4~24.2)으로만 내림
+  // 종이 오려붙인 빗방울
+  const dc = document.createElement('canvas'); dc.width = dc.height = 64; const dg = dc.getContext('2d');
+  dg.fillStyle = '#86aed6'; dg.strokeStyle = '#4b79ab'; dg.lineWidth = 3; dg.beginPath(); dg.moveTo(32, 5); dg.bezierCurveTo(36, 22, 50, 32, 50, 44); dg.arc(32, 44, 18, 0, Math.PI); dg.bezierCurveTo(14, 32, 28, 22, 32, 5); dg.fill(); dg.stroke();
+  const dropTex = new THREE.CanvasTexture(dc); dropTex.colorSpace = THREE.SRGBColorSpace;
+  const NR = 380, rp = new Float32Array(NR * 3), rv = new Float32Array(NR);
+  const rst = (i, top) => { rp[i * 3] = RX0 + Math.random() * (RX1 - RX0); rp[i * 3 + 1] = top ? TOP : Math.random() * TOP; rp[i * 3 + 2] = RZ0 + Math.random() * (RZ1 - RZ0); rv[i] = 5 + Math.random() * 2.5; };
+  for (let i = 0; i < NR; i++) rst(i, false);
+  const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(rp, 3));
+  const rain = new THREE.Points(rg, new THREE.PointsMaterial({ map: dropTex, size: 0.2, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, alphaTest: 0.05, fog: false }));
+  rain.frustumCulled = false; rain.visible = false; world.add(rain);
+  // 바닥 물웅덩이 + 물결
+  const pud = [[21.7, -8.7, 0.9], [22.9, -5.3, 1.1], [21.4, -2.9, 0.8]].map(([px, pz, r], i) => {
+    const pm = new THREE.Mesh(new THREE.CircleGeometry(r, 32), new THREE.MeshBasicMaterial({ color: 0x8db6dc, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+    pm.rotation.x = -Math.PI / 2; pm.position.set(px, 0.025, pz); pm.scale.set(1, 0.62, 1); world.add(pm);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 40), new THREE.MeshBasicMaterial({ color: 0xe9f3fb, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(px, 0.03, pz); world.add(ring); return { pm, ring, r, ph: i * 0.37 };
+  });
+  let wRain = 0, wCloud = 0, wPud = 0;
+  animCbs.push((dt, tt) => {
+    const VB = VBv(); if (!VB) return;
+    const inside = !!VB.in, vt = inside ? VB.v.currentTime : -1;
+    const tRain = inside ? smooth(31.5, 33.0, vt) * (1 - smooth(36.8, 38.2, vt)) : 0;      // 영상 속 비 장면(약 32~38초)
+    const tCloud = inside ? smooth(29.5, 32.5, vt) * (1 - smooth(37.0, 40.5, vt)) : 0;
+    const tPud = inside ? smooth(31, 34, vt) * (1 - smooth(52, 54, vt)) : 0;
+    const k = 1 - Math.exp(-dt * 3);
+    wRain += (tRain - wRain) * k; wCloud += (tCloud - wCloud) * k; wPud += (tPud - wPud) * k * 0.5;
+    const S = SKYREF;
+    if (S.skyMat) {   // 흐린 하늘: 푸른 하늘이 회청색으로, 햇빛은 약하게
+      S.skyMat.color.setRGB(1 - 0.46 * wCloud, 1 - 0.38 * wCloud, 1 - 0.24 * wCloud);
+      S.lights.forEach((l, i) => { l.intensity = S.I[i] * (1 - 0.6 * wCloud); });
+      S.beamMat.opacity = S.beamOp * (1 - 0.85 * wCloud);
+    }
+    rain.visible = wRain > 0.01; rain.material.opacity = Math.min(1, wRain * 1.1);
+    if (rain.visible) { for (let i = 0; i < NR; i++) { rp[i * 3 + 1] -= rv[i] * dt; if (rp[i * 3 + 1] < 0) rst(i, true); } rg.attributes.position.needsUpdate = true; }
+    for (const p of pud) {
+      p.pm.material.opacity = 0.85 * wPud; p.pm.visible = wPud > 0.01;
+      const a = wRain > 0.05 ? ((tt * 0.9 + p.ph) % 1) : 1; p.ring.visible = wRain > 0.05; p.ring.scale.set(p.r * (0.2 + a * 0.8), p.r * (0.2 + a * 0.8) * 0.62, 1); p.ring.material.opacity = 0.7 * wRain * (1 - a);
+    }
+  });
+  // 종이 새: 나뭇가지에 앉아 있다가 하늘로 날아올라 천장 창 위를 돌고, 비가 오면 나무로 돌아와 앉음
+  const bTex = (body, belly, dark) => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 160; const g = c.getContext('2d');
+    g.fillStyle = dark; g.beginPath(); g.moveTo(58, 86); g.lineTo(6, 112); g.lineTo(16, 80); g.lineTo(60, 74); g.fill();
+    g.fillStyle = body; g.beginPath(); g.ellipse(108, 92, 66, 40, 0, 0, 6.3); g.fill(); g.beginPath(); g.arc(172, 66, 30, 0, 6.3); g.fill();
+    g.fillStyle = belly; g.beginPath(); g.ellipse(120, 108, 46, 22, 0, 0, 6.3); g.fill();
+    g.fillStyle = '#e8a23a'; g.beginPath(); g.moveTo(198, 58); g.lineTo(242, 72); g.lineTo(198, 82); g.fill();
+    g.fillStyle = '#16181c'; g.beginPath(); g.arc(183, 58, 5.5, 0, 6.3); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(185, 56, 1.9, 0, 6.3); g.fill();
+    g.strokeStyle = '#5a4a3a'; g.lineWidth = 3; g.beginPath(); g.moveTo(98, 128); g.lineTo(98, 148); g.moveTo(120, 130); g.lineTo(120, 148); g.stroke();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  };
+  const wTex = col => {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 96; const g = c.getContext('2d');
+    g.fillStyle = col; g.beginPath(); g.moveTo(120, 28); g.quadraticCurveTo(60, 0, 6, 62); g.quadraticCurveTo(70, 92, 120, 56); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 2.5; for (const yy of [38, 48]) { g.beginPath(); g.moveTo(112, yy); g.lineTo(34, yy + 14); g.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  };
+  const pm_ = t => new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.5, roughness: 1, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.55, side: THREE.DoubleSide });
+  const PERCH = [[-8.2, 6.3], [-6.8, 7.7], [-4.3, 7.3], [-3.0, 5.9], [-5.7, 5.3], [-7.6, 4.8]].map(([pz, py]) => new THREE.Vector3(20.9, py, pz));
+  const occ = new Set();
+  const birds = [['#4f8fc7', '#cfe3f4', '#2d6aa3'], ['#d9573f', '#f3c9b8', '#a63a28'], ['#e9b13c', '#fbe6b0', '#b9831a']].map(([bc, bl, dk], i) => {
+    const root = new THREE.Group(), flip = new THREE.Group(); root.add(flip);
+    const body = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.275), pm_(bTex(bc, bl, dk))); flip.add(body);
+    const piv = new THREE.Group(); piv.position.set(-0.022, 0.007, 0.012); flip.add(piv);
+    const wing = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.195), pm_(wTex(dk))); wing.position.set(-0.114, -0.012, 0.002); piv.add(wing);
+    root.scale.setScalar(1.9); world.add(root);   // 멀리서도 보이게 크게
+    const b = { root, flip, piv, pos: new THREE.Vector3(), vel: new THREE.Vector3(), state: 'perch', idx: i, timer: 2 + i * 2.5, wps: [], sx: 1, face: 1, ph: Math.random() * 6 };
+    occ.add(i); b.pos.copy(PERCH[i]); return b;
+  });
+  const near = () => camera.position.x > 9.5 && camera.position.z < 2;
+  animCbs.push((dt, tt) => {
+    if (!near()) return;
+    const cam = camera.position;
+    for (const b of birds) {
+      b.timer -= dt;
+      const rainy = wRain > 0.2;
+      if (b.state === 'perch') {
+        b.pos.copy(PERCH[b.idx]); b.pos.y += Math.abs(Math.sin(tt * 1.7 + b.ph)) * (b.timer % 4 < 0.6 ? 0.05 : 0);   // 가끔 콩콩
+        if (b.timer <= 0 && !rainy) {   // 날아오름: 천장 창 안쪽 하늘 위의 지점들을 거쳐 돌아옴
+          occ.delete(b.idx); b.state = 'fly'; b.wps = [];
+          const n = 2 + Math.floor(Math.random() * 2);
+          for (let q = 0; q < n; q++) b.wps.push(new THREE.Vector3(13.5 + Math.random() * 10, 10.8 + Math.random() * 4.2, -9.5 + Math.random() * 7.5));
+          b.timer = 14 + Math.random() * 8;
+        }
+      } else if (b.state === 'fly') {
+        if (rainy || b.timer <= 0) {
+          if (b.idx === undefined || occ.has(b.idx)) { const free = PERCH.map((_, j) => j).filter(j => !occ.has(j)); b.idx = free[Math.floor(Math.random() * free.length)]; }
+          occ.add(b.idx); b.state = 'land'; b.wps = [];
+        } else {
+          let tg = b.wps[0]; if (!tg) { b.wps.push(new THREE.Vector3(13.5 + Math.random() * 10, 10.8 + Math.random() * 4.2, -9.5 + Math.random() * 7.5)); tg = b.wps[0]; }
+          if (b.pos.distanceTo(tg) < 1.0) b.wps.shift();
+          const d = tg.clone().sub(b.pos).normalize().multiplyScalar(3.3); b.vel.lerp(d, 1 - Math.exp(-dt * 1.6)); b.pos.addScaledVector(b.vel, dt);
+          b.pos.y += Math.sin(tt * 2 + b.ph) * 0.004;
+        }
+      } else if (b.state === 'land') {
+        const tg = PERCH[b.idx]; const above = tg.clone(); above.y = Math.max(above.y, 8.0);
+        // 천장 창 구간을 통과해 내려오도록 먼저 창 위쪽 → 가지로
+        const goal = b.pos.y > 9.2 && Math.abs(b.pos.x - tg.x) > 1.2 ? new THREE.Vector3(tg.x - 0.5, 9.6, tg.z) : tg;
+        const dist = b.pos.distanceTo(goal), sp = Math.min(3.3, 0.8 + dist * 1.1);
+        b.vel.lerp(goal.clone().sub(b.pos).normalize().multiplyScalar(sp), 1 - Math.exp(-dt * 3)); b.pos.addScaledVector(b.vel, dt);
+        if (goal === tg && dist < 0.1) { b.state = 'perch'; b.timer = 4 + Math.random() * 7; b.vel.set(0, 0, 0); b.face = Math.random() < 0.5 ? 1 : -1; }
+      }
+      // 화면 표시: 카메라를 향한 종이판, 이동 방향으로 좌우 반전, 날갯짓
+      const flying = b.state !== 'perch', yaw = Math.atan2(cam.x - b.pos.x, cam.z - b.pos.z);
+      b.root.position.copy(b.pos); b.root.rotation.y = yaw;
+      const fx = flying ? b.vel.x : 0, fz = flying ? b.vel.z : b.face;
+      const dot = fx * Math.cos(yaw) - fz * Math.sin(yaw);
+      if (Math.abs(dot) > 0.05) b.sx += ((dot >= 0 ? 1 : -1) - b.sx) * Math.min(1, dt * 9);
+      b.flip.scale.x = b.sx;
+      b.piv.rotation.z = flying ? Math.sin(tt * 17 + b.ph) * 0.8 : 0.12 + Math.sin(tt * 2 + b.ph) * 0.03;
+      b.root.rotation.z = flying ? Math.max(-0.4, Math.min(0.4, b.vel.y * 0.12)) * b.sx : 0;
+    }
+  });
 }
 
 // 장태원 방: 미디어아트 영상 화면 (북쪽 벽, 소리 포함). 입구가 있는 서쪽 벽에서 들어오면 정면 오른쪽에 보이는 벽
@@ -1358,13 +1482,16 @@ function step(dt) {
     const { v, room, manual, ui } = vr;
     if (ui) ui.visible = v.paused;
     const inside = camera.position.x > room.x1 && camera.position.x < room.x2 && camera.position.z > room.z1 && camera.position.z < room.z2;
-    if (vr.restart) {   // 방에 들어가는 순간 처음부터 재생, 나가면 멈추고 처음으로
+    if (vr.restart) {
+      if (vr.blobUrl && !vr.swapped && !inside) { v.src = vr.blobUrl; v.load(); vr.swapped = true; }
+      // 방에 들어가는 순간 처음부터 재생, 나가면 멈추고 처음으로
       if (inside && !vr.in) { try { v.currentTime = 0; } catch { } v.play().catch(() => { }); }
       if (!inside && vr.in) { v.pause(); try { v.currentTime = 0; } catch { } }
       vr.in = inside; if (inside && v.paused) v.play().catch(() => { });
     } else if (manual) { if (!inside && !v.paused) v.pause(); } else if (inside && v.paused) v.play().catch(() => { }); else if (!inside && !v.paused) v.pause();   // 미디어아트는 클릭해야 재생, 방을 나가면 멈춤
     v.volume = soundOn ? Math.min(1, SET.vol / 50) : 0;   // 영상 소리(기본 음량 50 = 영상 100%)는 설정(음량·음소거)을 따름
   }
+  { const tt = performance.now() / 1000; for (const f of animCbs) f(dt, tt); }
   updateHint(dt);
   { const show = started && camera.position.z > 16.2 && !menuOpen && !modalOpen; const b = $('go-intent'); if ((b.style.display === 'block') !== show) b.style.display = show ? 'block' : 'none';
     const sb = $('set-btn'), ss = started && camera.position.z <= 16.2 && !modalOpen; if ((sb.style.display === 'flex') !== ss) sb.style.display = ss ? 'flex' : 'none'; }
