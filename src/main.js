@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CONFIG } from './config.js';
+import { CONFIG } from './config.js?v=20261222';
 
 
 const $ = id => document.getElementById(id);
@@ -372,7 +372,8 @@ for (const [k, r] of Object.entries(RB)) {
   const wx = east ? r.x2 - T / 2 : r.x1 + T / 2;
   for (let i = 0; i < n; i++) {
     const zc = n === 1 ? cz : cz + (i === 0 ? -2.5 : 2.5);
-    const sp = spot(wx + (east ? -5.2 : 5.2), 5.2, zc, wx, 2.3, zc, k === 'D' ? rc.light : 0xfff1de, k === 'D' ? 520 : 330, k === 'D' ? Math.PI / 4 : Math.PI / 8, 0.9); if (k === 'A') flickerA.push({ l: sp, I: sp.intensity, home: sp.position.clone(), sway: 0.9 });
+    const sp = k === 'B' ? spot(16, BH - 1.0, -7.5, 16, 3.5, 0, 0xfff1de, 230, Math.PI / 5, 0.95)   // 한유지 방: 창(영상) 쪽 벽을 은은히 비춤 (영상 화면은 조명 영향을 받지 않아 훼손 없음)
+      : spot(wx + (east ? -5.2 : 5.2), 5.2, zc, wx, 2.3, zc, k === 'D' ? rc.light : 0xfff1de, k === 'D' ? 520 : 330, k === 'D' ? Math.PI / 4 : Math.PI / 8, 0.9); if (k === 'A') flickerA.push({ l: sp, I: sp.intensity, home: sp.position.clone(), sway: 0.9 });
   }
 }
 // 동굴: 어둡고 따뜻하게
