@@ -714,6 +714,19 @@ for (const [k, r] of Object.entries(RB)) {
 }
 
 
+// 장태원 방: 미디어아트 영상 화면 (북쪽 벽, 소리 포함). 입구가 있는 서쪽 벽에서 들어오면 정면 오른쪽에 보이는 벽
+{
+  const wk = CONFIG.rooms.D.works[0];
+  if (wk && wk.src) {
+    const rd = RB.D, VW = 5.6, VH = VW * 9 / 16, cx = 15.1, cy = 1.0 + VH / 2, z = rd.z1 + T / 2 + 0.03;
+    const v = document.createElement('video'); v.src = wk.src; v.loop = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
+    const vt = new THREE.VideoTexture(v); vt.colorSpace = THREE.SRGBColorSpace; vt.minFilter = THREE.LinearFilter; vt.generateMipmaps = false;
+    const scr = basicPlane(VW, VH, vt); scr.position.set(cx, cy, z + 0.012); world.add(scr);   // 조명 영향 없는 화면 = 영상 색 그대로
+    const bz = basicPlane(VW + 0.24, VH + 0.24, null, { color: 0x050505 }); bz.position.set(cx, cy, z + 0.004); world.add(bz);
+    videos.push({ v, room: rd, audio: true });
+  }
+}
+
 // 박민호 방 <경계 없는 방>(시안 참고): 짙은 남색 모래 바닥 · 반투명 다층 커튼 · 가운데 유리길(하부 은은한 푸른 간접광) · 끝벽 커튼을 열어 작품 영역
 {
   const rc_ = RB.C, CZ = (rc_.z1 + rc_.z2) / 2, XA = rc_.x1 + 0.35, XB = rc_.x2 - 0.45, WALK_W = 2.4, GL_Y = 0.3;
@@ -1311,6 +1324,7 @@ function step(dt) {
   for (const { v, room } of videos) {
     const inside = camera.position.x > room.x1 && camera.position.x < room.x2 && camera.position.z > room.z1 && camera.position.z < room.z2;
     if (inside && v.paused) v.play().catch(() => { }); else if (!inside && !v.paused) v.pause();
+    v.volume = soundOn ? Math.min(1, SET.vol / 50) : 0;   // 영상 소리(기본 음량 50 = 영상 100%)는 설정(음량·음소거)을 따름
   }
   updateHint(dt);
   { const show = started && camera.position.z > 16.2 && !menuOpen && !modalOpen; const b = $('go-intent'); if ((b.style.display === 'block') !== show) b.style.display = show ? 'block' : 'none';
