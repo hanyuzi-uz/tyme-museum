@@ -260,7 +260,11 @@ wall(-22, -10, -10, -10, ROOM_H, 0, OUT, RED); wall(-22, 0, -10, 0, ROOM_H, 0, R
 const BH = RB.B.h;   // 한유지 방은 더 크고 천장이 높음 (x 10~28, z -14~0)
 wall(25, -12, 25, 0, BH, 0, TEAL, OUT);        wall(22, 0.2, 22, 10, ROOM_H, 0, BLACK, OUT);
 wall(10, -12, 25, -12, BH, 0, OUT, TEAL);      colorBox(9.9, BH / 2, -11.2, 0.2, BH, 2.0, OUT); colorBox(10.11, BH / 2, -11.15, 0.22, BH, 2.1, TEAL); addCollider(9.8, 10.2, -12.2, -10.2);
-wall(10, 0, 22, 0, BH, 0, TEAL, BLACK);        wall(22, 0, 25, 0, BH, 0, TEAL, OUT);     wall(10, 10, 22, 10, ROOM_H, 0, BLACK, OUT);
+colorBox(16, BH / 2, T / 4, 12, BH, T / 2, BLACK); addCollider(10 - T / 2, 22 + T / 2, -T / 2, T / 2);   // 벽 (장태원 방 쪽 반쪽은 통벽)
+const WIN = { x1: 12.4, x2: 19.6, y1: 1.0, y2: 6.4 };   // 한유지 방 오른쪽 벽의 창 (4:3 = 7.2 × 5.4m)
+colorBox((10 + WIN.x1) / 2, BH / 2, -T / 4, WIN.x1 - 10, BH, T / 2, TEAL); colorBox((WIN.x2 + 22) / 2, BH / 2, -T / 4, 22 - WIN.x2, BH, T / 2, TEAL);
+colorBox((WIN.x1 + WIN.x2) / 2, WIN.y1 / 2, -T / 4, WIN.x2 - WIN.x1, WIN.y1, T / 2, TEAL); colorBox((WIN.x1 + WIN.x2) / 2, (WIN.y2 + BH) / 2, -T / 4, WIN.x2 - WIN.x1, BH - WIN.y2, T / 2, TEAL);
+wall(22, 0, 25, 0, BH, 0, TEAL, OUT);     wall(10, 10, 22, 10, ROOM_H, 0, BLACK, OUT);
 // 홀 북쪽
 wall(-10, -10, 10, -10, HUB_H, 0, OUT, HUB);
 // 홀 서쪽(왼쪽): 서면=전시실, 동면=홀
@@ -713,6 +717,21 @@ for (const [k, r] of Object.entries(RB)) {
   bx(wx - DEPTH / 2, 0.275, zc, DEPTH + 0.6, 0.55, PW + 1.2);          // 아래 갈색 받침(소품 놓는 자리)
 }
 
+
+// 한유지 방: 오른쪽 벽의 창 — 영상이 창 밖 풍경처럼 보임 (들어가면 처음부터 자동 재생, 나갔다 들어오면 다시 처음부터)
+{
+  const wk = CONFIG.rooms.B.works[0];
+  if (wk && wk.src) {
+    const rb = RB.B, ww = WIN.x2 - WIN.x1, wh = WIN.y2 - WIN.y1, cx = (WIN.x1 + WIN.x2) / 2, cy = (WIN.y1 + WIN.y2) / 2;
+    const v = document.createElement('video'); v.src = wk.src; v.loop = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
+    const vt = new THREE.VideoTexture(v); vt.colorSpace = THREE.SRGBColorSpace; vt.minFilter = THREE.LinearFilter; vt.generateMipmaps = false;
+    const scr = basicPlane(ww, wh, vt, { side: THREE.FrontSide }); scr.rotation.y = Math.PI; scr.position.set(cx, cy, -0.012); world.add(scr);   // 벽 안쪽(파낸 자리) 맨 뒤에 붙임
+    const fm = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.8 }), FW = 0.16;   // 얇은 검은 창틀
+    const fb = (px, py, sx, sy) => { const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, 0.1), fm); b.position.set(px, py, -0.2); world.add(b); };
+    fb(cx, WIN.y1 - FW / 2, ww + FW * 2, FW); fb(cx, WIN.y2 + FW / 2, ww + FW * 2, FW); fb(WIN.x1 - FW / 2, cy, FW, wh); fb(WIN.x2 + FW / 2, cy, FW, wh);
+    videos.push({ v, room: rb, restart: true });
+  }
+}
 
 // 장태원 방: 미디어아트 영상 화면 (북쪽 벽, 소리 포함). 입구가 있는 서쪽 벽에서 들어오면 정면 오른쪽에 보이는 벽
 {
@@ -1334,10 +1353,15 @@ function step(dt) {
     a.needsUpdate = true;
   }
   // 전시실 영상: 방 안에 있을 때만 재생
-  for (const { v, room, manual, ui } of videos) {
+  for (const vr of videos) {
+    const { v, room, manual, ui } = vr;
     if (ui) ui.visible = v.paused;
     const inside = camera.position.x > room.x1 && camera.position.x < room.x2 && camera.position.z > room.z1 && camera.position.z < room.z2;
-    if (manual) { if (!inside && !v.paused) v.pause(); } else if (inside && v.paused) v.play().catch(() => { }); else if (!inside && !v.paused) v.pause();   // 미디어아트는 클릭해야 재생, 방을 나가면 멈춤
+    if (vr.restart) {   // 방에 들어가는 순간 처음부터 재생, 나가면 멈추고 처음으로
+      if (inside && !vr.in) { try { v.currentTime = 0; } catch { } v.play().catch(() => { }); }
+      if (!inside && vr.in) { v.pause(); try { v.currentTime = 0; } catch { } }
+      vr.in = inside; if (inside && v.paused) v.play().catch(() => { });
+    } else if (manual) { if (!inside && !v.paused) v.pause(); } else if (inside && v.paused) v.play().catch(() => { }); else if (!inside && !v.paused) v.pause();   // 미디어아트는 클릭해야 재생, 방을 나가면 멈춤
     v.volume = soundOn ? Math.min(1, SET.vol / 50) : 0;   // 영상 소리(기본 음량 50 = 영상 100%)는 설정(음량·음소거)을 따름
   }
   updateHint(dt);
