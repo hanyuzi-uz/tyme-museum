@@ -723,7 +723,18 @@ for (const [k, r] of Object.entries(RB)) {
     const vt = new THREE.VideoTexture(v); vt.colorSpace = THREE.SRGBColorSpace; vt.minFilter = THREE.LinearFilter; vt.generateMipmaps = false;
     const scr = basicPlane(VW, VH, vt); scr.position.set(cx, cy, z + 0.012); world.add(scr);   // 조명 영향 없는 화면 = 영상 색 그대로
     const bz = basicPlane(VW + 0.24, VH + 0.24, null, { color: 0x050505 }); bz.position.set(cx, cy, z + 0.004); world.add(bz);
-    videos.push({ v, room: rd, audio: true });
+    v.addEventListener('loadeddata', () => { if (v.paused && v.currentTime < 0.5) v.currentTime = 1.0; });   // 멈춘 화면에 보일 대표 장면
+    // 재생 아이콘(멈춰 있을 때만 보임): 살짝 어둡게 + 동그란 ▶ 버튼
+    const ui = new THREE.Group(); ui.position.set(cx, cy, z + 0.03); world.add(ui);
+    const dim = basicPlane(VW, VH, null, { color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false }); ui.add(dim);
+    const ic = document.createElement('canvas'); ic.width = ic.height = 256; const g = ic.getContext('2d');
+    g.fillStyle = 'rgba(12,12,14,.62)'; g.beginPath(); g.arc(128, 128, 112, 0, 6.3); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.92)'; g.lineWidth = 8; g.beginPath(); g.arc(128, 128, 112, 0, 6.3); g.stroke();
+    g.fillStyle = '#fff'; g.beginPath(); g.moveTo(104, 78); g.lineTo(104, 178); g.lineTo(188, 128); g.closePath(); g.fill();
+    const it = new THREE.CanvasTexture(ic); it.colorSpace = THREE.SRGBColorSpace;
+    const icon = basicPlane(1.15, 1.15, it, { transparent: true, depthWrite: false }); icon.position.z = 0.004; ui.add(icon);
+    scr.userData.kind = 'video'; scr.userData.video = v; pickables.push(scr);
+    videos.push({ v, room: rd, manual: true, ui });
   }
 }
 
@@ -1043,6 +1054,7 @@ document.addEventListener('click', e => {
   const h = pick(); const kind = h && h.object.userData.kind;
   if (mode === 'wall' || mode === 'curtain') return advance();
   if (kind === 'shelf') return enterAerial(h.object.userData.shelf);
+  if (kind === 'video') { const vv = h.object.userData.video; if (vv.paused) { vv.volume = soundOn ? Math.min(1, SET.vol / 50) : 0; vv.play().catch(() => { }); } else vv.pause(); return; }
   if (kind === 'hall' || kind === 'work') return openModal(modalData[h.object.userData.pid]);
   if (kind === 'floor' && mode === 'free') return dashTo(h.point);
   if (mode === 'cave') return advance();
@@ -1063,6 +1075,7 @@ function updateHint(dt) {
   else if (!busy() && !modalOpen && controls.isLocked) {
     const h = pick(); const k = h && h.object.userData.kind;
     if (k === 'hall' || k === 'work') txt = '클릭: 확대';
+    else if (k === 'video') txt = h.object.userData.video.paused ? '클릭: 재생' : '클릭: 일시정지';
     else if (k === 'shelf') txt = '클릭: 위에서 내려다보기';
     else if (k === 'floor' && mode === 'free') txt = '클릭: 여기로 이동';
     else if (k === 'curtain') txt = '클릭: 커튼 열기';
@@ -1321,9 +1334,10 @@ function step(dt) {
     a.needsUpdate = true;
   }
   // 전시실 영상: 방 안에 있을 때만 재생
-  for (const { v, room } of videos) {
+  for (const { v, room, manual, ui } of videos) {
+    if (ui) ui.visible = v.paused;
     const inside = camera.position.x > room.x1 && camera.position.x < room.x2 && camera.position.z > room.z1 && camera.position.z < room.z2;
-    if (inside && v.paused) v.play().catch(() => { }); else if (!inside && !v.paused) v.pause();
+    if (manual) { if (!inside && !v.paused) v.pause(); } else if (inside && v.paused) v.play().catch(() => { }); else if (!inside && !v.paused) v.pause();   // 미디어아트는 클릭해야 재생, 방을 나가면 멈춤
     v.volume = soundOn ? Math.min(1, SET.vol / 50) : 0;   // 영상 소리(기본 음량 50 = 영상 100%)는 설정(음량·음소거)을 따름
   }
   updateHint(dt);
