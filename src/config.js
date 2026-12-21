@@ -53,7 +53,7 @@ export const CONFIG = {
   // 예) works: [{ src: 'assets/rooms/A/작품1.mp4', title: '작품 제목' }]
   rooms: {
     A: { label: 'ROOM A', title: '방 제목 미정', artist: '권은영', ratio: [16, 9], accent: 0xe0584d, light: 0xff6a5a, lightI: 110, works: [] },
-    B: { label: 'ROOM B', title: '방 제목 미정', artist: '한유지', ratio: [4, 3],  accent: 0x3fb8b0, light: 0x4fd1c5, lightI: 110, works: [] },
+    B: { label: 'ROOM B', title: '공명 (resonance)', artist: '한유지', ratio: [4, 3],  accent: 0x3fb8b0, light: 0x4fd1c5, lightI: 110, works: [] },
     C: { label: 'ROOM C', title: 'feel my rhythm', artist: '박민호', ratio: [16, 9], accent: 0x3d63ff, light: 0x5a7bff, lightI: 22,  works: [] },
     D: { label: 'ROOM D', title: '와유(臥遊)의 방', custom: true, artist: '장태원', ratio: [16, 9], accent: 0x8a6a45, light: 0xd2a24a, lightI: 60,  works: [] },   // 어두운 벽 · 황토색 조명 · 갈색 테두리/소품 (작가 요청)
   },
