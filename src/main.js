@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CONFIG } from './config.js?v=20261222d';
+import { CONFIG } from './config.js?v=20261222e';
 
 
 const $ = id => document.getElementById(id);
@@ -760,10 +760,30 @@ for (const [k, r] of Object.entries(RB)) {
     const START = 2.2;   // 앞 2초는 흰 화면이라 그림이 보이는 지점부터
     v.loop = false; v.addEventListener('ended', () => { v.currentTime = START; v.play().catch(() => { }); });
     v.addEventListener('loadedmetadata', () => { if (v.paused) v.currentTime = START; });
-    const VB = { v, room: rb, restart: true, start: START, delay: 1 }; roomBVideo = VB; videos.push(VB);
-    // 입장하자마자 바로 재생되도록: 접속 후 영상을 통째로 미리 받아 두었다가(메모리), 방 밖에 있을 때 교체
-    if (!IS_MOBILE) setTimeout(() => { fetch(wk.src).then(r => r.ok ? r.blob() : Promise.reject()).then(b => { VB.blobUrl = URL.createObjectURL(b); }).catch(() => { }); }, 2500);
+    // 클릭해서 재생: 멈춰 있을 때 창 위에 ▶ 아이콘
+    const ui = new THREE.Group(); ui.position.set(cx, cy, -0.03); ui.rotation.y = Math.PI; world.add(ui);
+    const ic = document.createElement('canvas'); ic.width = ic.height = 256; const g = ic.getContext('2d');
+    g.fillStyle = 'rgba(12,12,14,.68)'; g.beginPath(); g.arc(128, 128, 112, 0, 6.3); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.92)'; g.lineWidth = 8; g.beginPath(); g.arc(128, 128, 112, 0, 6.3); g.stroke();
+    g.fillStyle = '#fff'; g.beginPath(); g.moveTo(104, 78); g.lineTo(104, 178); g.lineTo(188, 128); g.closePath(); g.fill();
+    const it = new THREE.CanvasTexture(ic); it.colorSpace = THREE.SRGBColorSpace;
+    ui.add(basicPlane(1.3, 1.3, it, { transparent: true, depthWrite: false }));
+    scr.userData.kind = 'video'; scr.userData.video = v; pickables.push(scr);
+    const VB = { v, room: rb, restart: true, start: START, ui }; roomBVideo = VB; videos.push(VB);
+    // 접속 후 영상을 통째로 미리 받아 두었다가(메모리) 방 밖에 있을 때 교체. 다 받기 전에 방에 들어오면 중단해 재생이 끊기지 않게 함
+    if (!IS_MOBILE) setTimeout(() => { if (VB.in) return; VB.abort = new AbortController(); fetch(wk.src, { signal: VB.abort.signal }).then(r => r.ok ? r.blob() : Promise.reject()).then(b => { VB.blobUrl = URL.createObjectURL(b); }).catch(() => { }); }, 2500);
   }
+}
+
+// 한유지 방 배경음(직접 채집한 새소리·자연 소리): 방에 있고 영상이 멈춰 있을 때만, 재생하면 바로 끔
+{
+  const bg_ = new Audio('assets/rooms/B/ambient.mp3'); bg_.loop = true; bg_.preload = 'auto';
+  animCbs.push(() => {
+    const VB = roomBVideo; if (!VB) return;
+    const want = VB.in && VB.v.paused && soundOn;
+    if (want) { bg_.volume = Math.min(1, SET.vol / 50); if (bg_.paused) bg_.play().catch(() => { }); }
+    else if (!bg_.paused) bg_.pause();
+  });
 }
 
 // 한유지 방: 영상과 같은 날씨(맑음 → 비 → 맑음) + 하늘을 나는 종이 새
@@ -1520,10 +1540,10 @@ function step(dt) {
     const inside = camera.position.x > room.x1 && camera.position.x < room.x2 && camera.position.z > room.z1 && camera.position.z < room.z2;
     if (vr.restart) {
       if (vr.blobUrl && !vr.swapped && !inside) { v.src = vr.blobUrl; v.load(); vr.swapped = true; }
-      // 방에 들어가는 순간 처음부터 재생, 나가면 멈추고 처음으로
-      if (inside && !vr.in) { try { v.currentTime = vr.start || 0; } catch { } vr.wait = vr.delay || 0; }   // 들어오고 1초 뒤 시작
+      // 클릭해야 재생. 들어올 때 처음 장면으로, 나가면 멈춤
+      if (inside && !vr.in) { if (!vr.blobUrl && vr.abort) vr.abort.abort(); try { v.currentTime = vr.start || 0; } catch { } }
       if (!inside && vr.in) { v.pause(); try { v.currentTime = vr.start || 0; } catch { } }
-      vr.in = inside; if (inside) { if (vr.wait > 0) vr.wait -= dt; else if (v.paused && !v.ended) v.play().catch(() => { }); }
+      vr.in = inside;
     } else if (manual) { if (!inside && !v.paused) v.pause(); } else if (inside && v.paused) v.play().catch(() => { }); else if (!inside && !v.paused) v.pause();   // 미디어아트는 클릭해야 재생, 방을 나가면 멈춤
     v.volume = soundOn ? Math.min(1, SET.vol / 50) : 0;   // 영상 소리(기본 음량 50 = 영상 100%)는 설정(음량·음소거)을 따름
   }
