@@ -4,17 +4,23 @@
 // =====================================================================
 export const CONFIG = {
   // ---- 문구 ----------------------------------------------------------
-  title: 'TYME 미술관',            // 입장 화면·시작 벽에 표시되는 전시 제목 (미정 → 정해지면 교체)
-  subtitle: '전시 제목 · 참여자 크레딧 (미정)',
+  title: 'TYME-lapse',           // 입장 화면·시작 벽에 표시되는 전시 제목 (미정 → 정해지면 교체)
+  subtitle: '권은영 · 박민호 · 장태원 · 한유지',
   // 시작 벽(동굴 입구)에 표시: 팀 이름 · 전시 이름 · 팀원
   team: 'TYME',
-  exhibition: '전시 이름 (미정)',
+  exhibition: '타임랩스(TYME-lapse)',
   members: ['권은영', '한유지', '박민호', '장태원'],
 
   // 기획의도 벽(동굴 끝 검은 벽)에 한 번에 표시되는 문장
   intent: {
+    nameLabel: '전시명',
+    name: '타임랩스(TYME-lapse)',
+    nameDesc: '9월부터 12월까지 전시를 관람하며 쌓아 올린 미적 감각을 미디어아트 영상으로 압축해 선보인다는 의미를 담았습니다.',
     title: '기획의도',
-    lines: ['무지개처럼, 우리는 하나가 아니기에', '아름답지 않은가.'],
+    lines: [
+      '<TYME-lapse>는 인공지능응용학과, 경영학과, 스포츠과학과 등 서로 다른 전공의 대학생 4명이 9월부터 12월까지 함께 전시를 관람하며 보낸 시간을 압축해 보여주는 가상 미술관이다. 같은 전시를 마주하고도 저마다 다르게 감각한 감정과 기억, 관찰의 기록을 AI의 이미지·영상·음악 생성 기술과 결합했다.',
+      '긴 시간을 짧은 장면에 응축하는 타임랩스 영상처럼, 지난 석 달간의 관람 경험과 사유를 네 개의 전시실에 담아냈다. 인간의 경험과 AI가 교차할 때 열리는 새로운 예술적 가능성을 이곳에서 직접 마주하길 바란다.',
+    ],
   },
 
   // ---- 동굴(복도) 활동사진 --------------------------------------------
@@ -53,9 +59,9 @@ export const CONFIG = {
   // 예) works: [{ src: 'assets/rooms/A/작품1.mp4', title: '작품 제목' }]
   rooms: {
     A: { label: 'ROOM A', title: '방 제목 미정', artist: '권은영', ratio: [16, 9], accent: 0xe0584d, light: 0xff6a5a, lightI: 110, works: [] },
-    B: { label: 'ROOM B', title: '공명', custom: true, artist: '한유지', ratio: [4, 3],  accent: 0x3fb8b0, light: 0x4fd1c5, lightI: 110, works: [{ src: 'assets/rooms/B/final.mp4', title: '공명' }] },
+    B: { label: 'ROOM B', title: '공명', custom: true, artist: '한유지', ratio: [4, 3],  accent: 0x3fb8b0, light: 0x4fd1c5, lightI: 110, works: [{ src: 'assets/rooms/B/final-loud.mp4', title: '공명' }] },
     C: { label: 'ROOM C', title: 'feel my rhythm', artist: '박민호', ratio: [16, 9], accent: 0x3d63ff, light: 0x5a7bff, lightI: 22,  works: [] },
-    D: { label: 'ROOM D', title: '와유(臥遊)의 방', custom: true, artist: '장태원', ratio: [16, 9], accent: 0x8a6a45, light: 0xd2a24a, lightI: 60,  works: [{ src: 'assets/rooms/D/media-art.mp4', title: '미디어아트' }] },   // 어두운 벽 · 황토색 조명 · 갈색 테두리/소품 (작가 요청)
+    D: { label: 'ROOM D', title: '시선의 틈', custom: true, artist: '장태원', ratio: [16, 9], accent: 0xb4b6be, light: 0xdfe6ee, lightI: 14, music: 'assets/rooms/D/music.mp3', works: [{ src: 'assets/rooms/D/media-art.mp4', title: '미디어아트' }] },   // 검은 커튼 · 격자 천장 · 작품 양옆 스포트 · 바닥 문양(잔물결/블라인드 빛) · 방 안 배경음
   },
 
   // ---- 소리 -------------------------------------------------------------
