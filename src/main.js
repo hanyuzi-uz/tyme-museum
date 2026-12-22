@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CONFIG } from './config.js?v=20261222u';
+import { CONFIG } from './config.js?v=20261222v';
 
 
 const $ = id => document.getElementById(id);
@@ -817,7 +817,7 @@ for (const [k, r] of Object.entries(RB)) {
     const fm = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.8 }), FW = 0.16;   // 얇은 검은 창틀
     const fb = (px, py, sx, sy) => { const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, 0.1), fm); b.position.set(px, py, -0.2); world.add(b); };
     fb(cx, WIN.y1 - FW / 2, ww + FW * 2, FW); fb(cx, WIN.y2 + FW / 2, ww + FW * 2, FW); fb(WIN.x1 - FW / 2, cy, FW, wh); fb(WIN.x2 + FW / 2, cy, FW, wh);
-    const START = 2.2;   // 앞 2초는 흰 화면이라 그림이 보이는 지점부터
+    const START = 0;   // 미리보기·재생 모두 영상 0초 장면부터
     v.loop = false; v.addEventListener('ended', () => { v.currentTime = START; if (roomBVideo) roomBVideo.shown = false; });   // 반복 없음: 대표 장면 + ▶ 로 돌아감
     v.addEventListener('loadedmetadata', () => { if (v.paused) v.currentTime = START; });
     // 클릭해서 재생: 멈춰 있을 때 창 위에 ▶ 아이콘
@@ -832,13 +832,13 @@ for (const [k, r] of Object.entries(RB)) {
     const VB = { v, room: rb, restart: true, start: START, ui }; roomBVideo = VB; videos.push(VB);
     // 영상이 실제로 움직이기 전까지는 대표 장면을 보여줌 (흰 종이 화면·로딩 중 빈 화면 방지)
     const poster = basicPlane(ww, wh, null, { color: 0x222222, side: THREE.FrontSide }); poster.rotation.y = Math.PI; poster.position.set(cx, cy, -0.02); world.add(poster);
-    loadTex('./assets/rooms/B/poster.jpg', t => { if (t) { poster.material.map = t; poster.material.color.set(0xffffff); poster.material.needsUpdate = true; } });
+    loadTex('./assets/rooms/B/poster.jpg?v=2', t => { if (t) { poster.material.map = t; poster.material.color.set(0xffffff); poster.material.needsUpdate = true; } });
     const lc = document.createElement('canvas'); lc.width = 512; lc.height = 96; const lg = lc.getContext('2d');
     const lt = new THREE.CanvasTexture(lc); lt.colorSpace = THREE.SRGBColorSpace;
     let shownText = '';
     const say = t => { if (t === shownText) return; shownText = t; lg.clearRect(0, 0, 512, 96); lg.fillStyle = 'rgba(12,12,14,.75)'; lg.fillRect(0, 0, 512, 96); lg.fillStyle = '#fff'; lg.font = `700 40px ${FONT}`; lg.textAlign = 'center'; lg.textBaseline = 'middle'; lg.fillText(t, 256, 50); lt.needsUpdate = true; };
     const loading = basicPlane(2.4, 0.45, lt, { transparent: true, depthWrite: false }); loading.rotation.y = Math.PI; loading.position.set(cx, cy - 1.3, -0.04); world.add(loading);
-    const play = () => { v.volume = soundOn ? Math.min(1, SET.vol / 50) : 0; v.play().catch(() => { }); };
+    const play = () => { v.volume = soundOn ? Math.min(1, SET.vol / 50) : 0; v.play().catch(e => { VB.fail = e.name; }); };
     // 접속하자마자 영상 파일을 통째로 받아 두고 메모리에서 재생 (재생 중 끊김·멈춤 방지)
     const ready = src => { v.src = src; v.load(); VB.ready = true; if (VB.want) { VB.want = false; play(); } const d = videos.find(x => x.room === RB.D); if (d) d.v.preload = 'auto'; };
     setTimeout(async () => {
@@ -850,16 +850,19 @@ for (const [k, r] of Object.entries(RB)) {
       } catch { ready(wk.src); }   // 받기에 실패하면 바로 스트리밍
     }, 0);
     // 클릭: 다 받았으면 바로 재생, 받는 중이면 진행률을 보여주고 끝나는 즉시 재생
-    VB.toggle = () => { if (!VB.ready) VB.want = !VB.want; else if (v.paused) play(); else v.pause(); };
-    let last = -1, still = 0;
+    VB.toggle = () => { VB.fail = ''; v.muted = false; stuck = 0; if (!VB.ready) VB.want = true; else if (v.paused) play(); else v.pause(); };
+    let last = -1, still = 0, stuck = 0;
     animCbs.push(dt => {
       if (!VB.in) { VB.shown = false; VB.want = false; } else if (!v.paused && !v.seeking && v.currentTime > START + 0.15) VB.shown = true;
       poster.visible = !VB.shown; ui.visible = v.paused && !VB.want;
-      loading.visible = VB.want || (!v.paused && (!VB.shown || v.readyState < 3));
-      if (loading.visible) say(VB.want ? `불러오는 중… ${VB.pct || 0}%` : '불러오는 중…');
-      // 재생 중인데 화면이 3초 넘게 그대로면 살짝 건너뛰어 다시 재생
+      // 재생 중인데 시간이 3초 넘게 그대로면: ① 소리 장치 문제일 수 있어 소리 없이 다시 재생 ② 그래도 멈추면 상태를 화면에 표시
       still = !v.paused && v.currentTime === last ? still + dt : 0; last = v.currentTime;
-      if (still > 3) { still = 0; v.currentTime = v.currentTime + 0.1; play(); }
+      if (still > 3 && stuck === 0) { stuck = 1; still = 0; v.muted = true; v.pause(); play(); }
+      else if (still > 3) stuck = 2;
+      if (!v.paused && still === 0 && stuck === 2) stuck = 1;
+      const err = VB.fail || (v.error && `오류 ${v.error.code}`);
+      const note = VB.want ? `불러오는 중… ${VB.pct || 0}%` : err ? `재생 실패: ${err}` : stuck === 2 ? `멈춤 ${v.readyState}-${v.networkState}-${v.currentTime.toFixed(1)}` : !v.paused && (!VB.shown || v.readyState < 3) ? '불러오는 중…' : !v.paused && v.muted ? '소리 없이 재생 중' : '';
+      loading.visible = !!note; if (note) say(note);
     });
   }
 }
@@ -1477,8 +1480,8 @@ $('enter').addEventListener('click', () => {
   setTimeout(() => {
     b.classList.remove('tear');
     if (!started) ov.classList.add('help'); else if (mode === 'free') controls.lock(); else ov.style.display = 'none';   // 처음이면 조작 안내 화면으로
-  }, 1400);
-  setTimeout(() => swishSound(0.55, 900, 5200, 0.6), 250);   // 종이 찢는 소리
+  }, 1550);
+  setTimeout(() => swishSound(0.7, 900, 5200, 0.55), 180);   // 종이 찢는 소리
 });
 const helpOpen = () => !started && $('overlay').classList.contains('help');
 function leaveHelp() { $('overlay').classList.remove('help'); startGame(); }
