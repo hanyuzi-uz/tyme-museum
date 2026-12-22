@@ -297,13 +297,14 @@ wall(-2.5, TUN_END, 2.5, TUN_END, TUN_H, 0, CAVE, OUT);
 // 기획의도 검은 벽 (폭 4m) — 터널 쪽(+z) 면에 문장 표시
 const PART_Z = 13.2;
 const partMats = [];
+const INTENT_Z = PART_Z + T / 2 + 2.9;   // 기획의도를 읽는 자리
 { const pm = new THREE.MeshStandardMaterial({ color: 0, roughness: 1, transparent: true }); partMats.push(pm);
-  const m = new THREE.Mesh(new THREE.BoxGeometry(4, 4, T), pm); m.position.set(0, 2.0, PART_Z); world.add(m); }   // 충돌 없음: 걸어서 통과
+  const m = new THREE.Mesh(new THREE.BoxGeometry(4.8, 4, T), pm); m.position.set(0, 2.0, PART_Z); world.add(m); }   // 충돌 없음: 걸어서 통과
 {
-  const I = CONFIG.intent, paras = [{ text: I.nameLabel, size: 30, color: '#8f8c84', gap: 6 }, { text: I.name, size: 60, weight: 700, gap: 12 }, { text: I.nameDesc, size: 30, color: '#b9b5aa', gap: 36 },
-    { text: I.title, size: 30, color: '#8f8c84', gap: 10 }, ...I.lines.map(t => ({ text: t, size: 34, color: '#d9d6cd', gap: 16 }))];
-  const p = basicPlane(3.8, 3.7, cardTexture(3.8, 3.7, paras, { bg: '#000', ppm: 300, padX: 70, pad: 60, align: 'left' }), { transparent: true }); partMats.push(p.material);
-  p.position.set(0, 2.0, PART_Z + T / 2 + 0.01); world.add(p);
+  const I = CONFIG.intent, paras = [{ text: I.nameLabel, size: 34, color: '#c9c4b6', gap: 4 }, { text: I.name, size: 72, color: '#ffffff', weight: 700, gap: 10 }, { text: I.nameDesc, size: 38, color: '#e6e2d8', weight: 700, gap: 34, balance: true },
+    { text: I.title, size: 34, color: '#c9c4b6', gap: 8 }, ...I.lines.map(t => ({ text: t, size: 42, color: '#ffffff', weight: 700, gap: 22, balance: true }))];
+  const p = basicPlane(4.6, 3.8, cardTexture(4.6, 3.8, paras, { bg: '#000', ppm: 300, padX: 56, align: 'left', vcenter: true }), { transparent: true, fog: false }); partMats.push(p.material);
+  p.position.set(0, 1.85, PART_Z + T / 2 + 0.01); world.add(p);
 }
 
 // ---------------------------------------------------------------- 바닥·천장
@@ -640,7 +641,7 @@ function exitAerial() {
 // 문 위 표지판 + 문턱 빛
 function sign(room, color, x, y, z, yaw) {
   const rc = CONFIG.rooms[room];
-  const p = basicPlane(4.8, 1.55, cardTexture(4.8, 1.55, [{ text: `<${rc.title || '제목 미정'}>`, size: (rc.title || '').length > 12 ? 70 : 104, color, weight: 700, gap: 2 }, { text: rc.artist, size: 80, color: '#e4e1d8' }], { bg: 'rgba(0,0,0,0)', ppm: 200, pad: 10, vcenter: true }), { transparent: true });
+  const p = basicPlane(4.8, 1.55, cardTexture(4.8, 1.55, [{ text: `<${rc.title || '제목 미정'}>`, size: (rc.title || '').length > 12 ? 66 : 92, color, weight: 700, gap: 6 }, { text: rc.artist, size: 54, color: '#e4e1d8' }], { bg: 'rgba(0,0,0,0)', ppm: 200, pad: 10, vcenter: true }), { transparent: true });
   p.position.set(x, y, z); p.rotation.y = yaw; world.add(p);
 }
 sign('A', '#e0584d', -9.78, 4.45, -5, Math.PI / 2);
@@ -776,7 +777,7 @@ for (const [k, r] of Object.entries(RB)) {
   // ---- 바닥 문양 (왼쪽 = 북쪽): 웅덩이의 잔물결
   const RX = 16.6, RZ = zc - 2.7, add = (map, op) => new THREE.MeshBasicMaterial({ map: map || null, color: 0xdfe6ee, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   const rings = [];
-  for (const r of [0.38, 0.85, 1.4]) { const m = new THREE.Mesh(new THREE.RingGeometry(r - 0.012, r + 0.012, 96), add(null, 0.5)); m.rotation.x = -Math.PI / 2; m.position.set(RX, 0.016, RZ); world.add(m); }
+  for (const r of [0.38, 0.85, 1.4]) { const m = new THREE.Mesh(new THREE.RingGeometry(r - 0.012, r + 0.012, 96), add(null, 0.75)); m.rotation.x = -Math.PI / 2; m.position.set(RX, 0.016, RZ); world.add(m); }
   for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 96), add(null, 0)); m.rotation.x = -Math.PI / 2; m.position.set(RX, 0.018, RZ); world.add(m); rings.push(m); }   // 퍼져 나가는 물결
   { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
     const rg = g.createRadialGradient(64, 64, 0, 64, 64, 60); rg.addColorStop(0, 'rgba(255,255,255,.95)'); rg.addColorStop(0.25, 'rgba(255,255,255,.35)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
@@ -788,9 +789,19 @@ for (const [k, r] of Object.entries(RB)) {
     for (let i = 0; i < 4; i++) { const y = 50 + i * 85; g.beginPath(); g.moveTo(40, y + 34); g.lineTo(470, y - 34); g.lineTo(470, y + 4); g.lineTo(40, y + 62); g.closePath(); g.fill(); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const blind = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 3.0), add(blindTex, 0.5)); blind.rotation.x = -Math.PI / 2; blind.rotation.z = -0.25; blind.position.set(BX, 0.017, BZ); world.add(blind);
+  // ---- 바닥 문양을 비추는 천장 조명: 조명기 + 빛기둥이 문양 위로 내려옴
+  for (const [px, pz, rad] of [[RX, RZ, 1.55], [BX, BZ, 1.75]]) {
+    const hy = ROOM_H - 0.4;
+    spot(px, hy, pz, px, 0, pz, 0xe6ecf4, 120, Math.atan(rad / hy), 0.55);
+    const cg = new THREE.CylinderGeometry(0.07, rad, hy, 48, 1, true); cg.translate(0, -hy / 2, 0);
+    const beam = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ color: 0xdfe8f2, alphaMap: aMap, transparent: true, opacity: 0.11, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    beam.position.set(px, hy, pz); world.add(beam);
+    const fxm = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.14, 20), new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.6 })); fxm.position.set(px, ROOM_H - 0.32, pz); world.add(fxm);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.08, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false })); lens.rotation.x = Math.PI / 2; lens.position.set(px, ROOM_H - 0.395, pz); world.add(lens);
+  }
   animCbs.push((dt, tt) => {
-    rings.forEach((m, i) => { const p = ((tt / 4.5) + i / 3) % 1, s = 0.3 + p * 1.5; m.scale.set(s, s, 1); m.material.opacity = 0.55 * Math.sin(Math.PI * Math.min(1, p * 1.25)) * (1 - p); });
-    blind.material.opacity = 0.42 + Math.sin(tt * 0.5) * 0.09;
+    rings.forEach((m, i) => { const p = ((tt / 4.5) + i / 3) % 1, s = 0.3 + p * 1.5; m.scale.set(s, s, 1); m.material.opacity = 0.85 * Math.sin(Math.PI * Math.min(1, p * 1.25)) * (1 - p); });
+    blind.material.opacity = 0.62 + Math.sin(tt * 0.5) * 0.09;
   });
 }
 
@@ -1307,7 +1318,7 @@ function openCurtain() {
   mode = 'busy';
   tween(1.7, p => { for (const m of curtainPanels) m.scale.x = 1 - 0.88 * ease(p); }, () => {
     for (const m of curtainPanels) { const i = wallMeshes.indexOf(m); if (i >= 0) wallMeshes.splice(i, 1); const j = pickables.indexOf(m); if (j >= 0) pickables.splice(j, 1); }
-    mode = 'intent'; updateStatus();      // 열린 뒤: 클릭하면 앞으로 걸어 들어가 본 전시장이 보임
+    moveTo(INTENT_Z, 1.4, () => { mode = 'intent'; updateStatus(); });      // 글이 잘 보이게 가까이 다가간 뒤, 클릭하면 본 전시장으로
   });
 }
 function enterHall() {           // 기획의도 공간을 지나 홀(본 전시장)로 천천히 이동
@@ -1443,12 +1454,16 @@ function startGame() {
 }
 $('enter').addEventListener('click', () => {
   initAudio(); if (actx && actx.state === 'suspended') actx.resume();
-  const b = $('enter'); if (b.classList.contains('tear')) return;
+  const b = $('enter'), ov = $('overlay'); if (b.classList.contains('tear')) return;
   b.classList.add('tear');                                   // 점선을 따라 티켓이 찢어지는 연출 후 입장
   setTimeout(() => {
     b.classList.remove('tear');
-    if (!started) startGame(); else if (mode === 'free') controls.lock(); else $('overlay').style.display = 'none';
-  }, 520);
+    if (!started) ov.classList.add('help'); else if (mode === 'free') controls.lock(); else ov.style.display = 'none';   // 처음이면 조작 안내 화면으로
+  }, 950);
+});
+$('overlay').addEventListener('click', e => {   // 조작 안내 화면: 아무 곳이나 누르면 입장
+  const ov = $('overlay'); if (started || !ov.classList.contains('help') || e.target.closest('#enter')) return;
+  ov.classList.remove('help'); startGame();
 });
 controls.addEventListener('lock', () => {
   $('overlay').style.display = 'none'; $('cross').style.display = 'block'; $('status').style.display = 'block'; $('map-btn').style.display = 'flex';
@@ -1488,7 +1503,7 @@ function goIntent() {            // 커튼 앞으로 이동 → 커튼이 저절
   caveK = N;
   if (controls.isLocked) controls.unlock();
   if (curtainPanels[0].scale.x > 0.5) { mode = 'curtain'; openCurtain(); }   // 닫혀 있으면 자동으로 열림
-  else mode = 'intent';                                                       // 열린 뒤엔 클릭하면 본 전시장으로
+  else { camera.position.z = INTENT_Z; mode = 'intent'; }                       // 열린 뒤엔 클릭하면 본 전시장으로
 }
 $('go-intent').addEventListener('click', e => { e.stopPropagation(); goIntent(); });
 {
