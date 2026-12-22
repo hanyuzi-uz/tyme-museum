@@ -74,7 +74,7 @@ export const CONFIG = {
     { keys: ['클릭'],                 text: '다음 사진 · 커튼 열기 · 작품 확대' },
     { wasd: true,                     text: '걷기' },
     { keys: ['Shift'],                text: '달리기' },
-    { keys: ['M'],                    text: '지도 (누르고 클릭하면 그 자리로 이동)' },
+    { keys: ['M'],                    text: '지도 (클릭하면 그 자리로 이동)' },
     { keys: ['O'],                    text: '설정 (밝기 · 음량)' },
     { keys: ['Esc'],                  text: '일시정지' },
   ],

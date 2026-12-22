@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CONFIG } from './config.js?v=20261222n';
+import { CONFIG } from './config.js?v=20261222u';
 
 
 const $ = id => document.getElementById(id);
@@ -1477,12 +1477,16 @@ $('enter').addEventListener('click', () => {
   setTimeout(() => {
     b.classList.remove('tear');
     if (!started) ov.classList.add('help'); else if (mode === 'free') controls.lock(); else ov.style.display = 'none';   // 처음이면 조작 안내 화면으로
-  }, 950);
+  }, 1400);
+  setTimeout(() => swishSound(0.55, 900, 5200, 0.6), 250);   // 종이 찢는 소리
 });
-$('overlay').addEventListener('click', e => {   // 조작 안내 화면: 아무 곳이나 누르면 입장
-  const ov = $('overlay'); if (started || !ov.classList.contains('help') || e.target.closest('#enter')) return;
-  ov.classList.remove('help'); startGame();
-});
+const helpOpen = () => !started && $('overlay').classList.contains('help');
+function leaveHelp() { $('overlay').classList.remove('help'); startGame(); }
+$('overlay').addEventListener('click', e => { if (helpOpen() && !e.target.closest('#enter')) leaveHelp(); });   // 조작 안내 화면: 아무 곳이나 클릭
+addEventListener('keydown', e => {   // … 또는 아무 키 (새로고침 같은 단축키는 제외)
+  if (!helpOpen() || e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key)) return;
+  e.preventDefault(); e.stopImmediatePropagation(); leaveHelp();
+}, true);
 controls.addEventListener('lock', () => {
   $('overlay').style.display = 'none'; $('cross').style.display = 'block'; $('status').style.display = 'block'; $('map-btn').style.display = 'flex';
   if (!started) startGame();
