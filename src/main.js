@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CONFIG } from './config.js?v=20261222h';
+import { CONFIG } from './config.js?v=20261222i';
 
 
 const $ = id => document.getElementById(id);
@@ -1088,8 +1088,8 @@ function startTexture(wm, hm) {
   const ppm = 240, c = document.createElement('canvas'); c.width = Math.round(wm * ppm); c.height = Math.round(hm * ppm);
   const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
   g.textAlign = 'center'; g.textBaseline = 'middle'; const cx = c.width / 2;
-  g.fillStyle = '#8d8b84'; g.font = `700 36px ${FONT}`; g.fillText(CONFIG.team, cx, 250);
-  g.fillStyle = '#f1efe9'; g.font = `700 150px ${FONT}`; g.fillText('타임랩스', cx, 360);
+  g.fillStyle = '#8d8b84'; g.font = `700 36px ${FONT}`; g.fillText('26.10.-12.', cx, 295);
+  g.fillStyle = '#f1efe9'; g.font = `700 70px ${FONT}`; g.fillText('타임랩스', cx, 375);
   g.fillStyle = '#4a4a50'; g.fillRect(cx - 120, 470, 240, 3);
   g.fillStyle = '#e4e1d8'; g.font = `700 56px ${FONT}`; g.fillText('TYME-lapse', cx, 560);
   g.fillStyle = '#b9b5aa'; g.font = `400 42px ${FONT}`;
