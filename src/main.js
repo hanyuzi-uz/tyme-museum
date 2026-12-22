@@ -262,7 +262,13 @@ wall(-22, -10, -10, -10, ROOM_H, 0, OUT, RED); wall(-22, 0, -10, 0, ROOM_H, 0, R
 // 오른쪽
 const BH = RB.B.h;   // 한유지 방은 더 크고 천장이 높음 (x 10~28, z -14~0)
 wall(25, -12, 25, 0, BH, 0, TEAL, OUT);        wall(22, 0.2, 22, 10, ROOM_H, 0, BLACK, OUT);
-wall(10, -12, 25, -12, BH, 0, OUT, TEAL);      colorBox(9.9, BH / 2, -11.2, 0.2, BH, 2.0, OUT); colorBox(10.11, BH / 2, -11.15, 0.22, BH, 2.1, TEAL); addCollider(9.8, 10.2, -12.2, -10.2);
+const FWIN = { x1: 12.0, x2: 20.8, y1: 0.7, y2: 4.7 };   // 한유지 방 정면(강아지·고양이 뒤) 숲 창
+for (const [zz, c] of [[-12 - T / 4, OUT], [-12 + T / 4, TEAL]]) {
+  const bx_ = (a, b, y1, y2) => colorBox((a + b) / 2, (y1 + y2) / 2, zz, b - a, y2 - y1, T / 2, c);
+  bx_(10, FWIN.x1, 0, BH); bx_(FWIN.x2, 25, 0, BH); bx_(FWIN.x1, FWIN.x2, 0, FWIN.y1); bx_(FWIN.x1, FWIN.x2, FWIN.y2, BH);
+}
+addCollider(10 - T / 2, 25 + T / 2, -12 - T / 2, -12 + T / 2);
+colorBox(9.9, BH / 2, -11.2, 0.2, BH, 2.0, OUT); colorBox(10.11, BH / 2, -11.15, 0.22, BH, 2.1, TEAL); addCollider(9.8, 10.2, -12.2, -10.2);
 colorBox(16, BH / 2, T / 4, 12, BH, T / 2, BLACK); addCollider(10 - T / 2, 22 + T / 2, -T / 2, T / 2);   // 벽 (장태원 방 쪽 반쪽은 통벽)
 const WIN = { x1: 12.4, x2: 19.6, y1: 1.0, y2: 6.4 };   // 한유지 방 오른쪽 벽의 창 (4:3 = 7.2 × 5.4m)
 colorBox((10 + WIN.x1) / 2, BH / 2, -T / 4, WIN.x1 - 10, BH, T / 2, TEAL); colorBox((WIN.x2 + 22) / 2, BH / 2, -T / 4, 22 - WIN.x2, BH, T / 2, TEAL);
@@ -330,7 +336,7 @@ function skyWindow(x, z, w, d, y) {   // 어두운 천장에 큰 창이 뚫려 �
   // 햇빛: 창에서 비스듬히 내려오는 조명 + 은은한 빛줄기
   const skyL1 = spot(wx - 5.5, y + 6.0, z - 2.0, wx + 3.0, 0, z + 0.6, 0xfff0d0, 520, Math.PI / 5, 0.75);
   const skyL2 = spot(wx - 2.0, y + 4.0, z + 1.0, wx + 1.0, 0, z, 0xfff6e0, 160, Math.PI / 3.2, 0.95);   // 창 전체에서 번지는 하늘빛
-  const ac = document.createElement('canvas'); ac.width = 4; ac.height = 128; const ag = ac.getContext('2d'); const agr = ag.createLinearGradient(0, 0, 0, 128); agr.addColorStop(0, '#ffffff'); agr.addColorStop(1, '#000000'); ag.fillStyle = agr; ag.fillRect(0, 0, 4, 128);
+  const ac = document.createElement('canvas'); ac.width = 4; ac.height = 128; const ag = ac.getContext('2d'); const agr = ag.createLinearGradient(0, 0, 0, 128); agr.addColorStop(0, '#000000'); agr.addColorStop(0.4, '#cccccc'); agr.addColorStop(1, '#000000'); ag.fillStyle = agr; ag.fillRect(0, 0, 4, 128);
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 4.2, y, 40, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0c8, alphaMap: new THREE.CanvasTexture(ac), transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   beam.position.set(wx + 0.6, y / 2, z + 0.2); beam.rotation.z = 0.12; beam.rotation.x = -0.1; world.add(beam);
   Object.assign(SKYREF, { skyMat: sky.material, lights: [skyL1, skyL2], I: [skyL1.intensity, skyL2.intensity], beamMat: beam.material, beamOp: beam.material.opacity });
@@ -775,6 +781,95 @@ for (const [k, r] of Object.entries(RB)) {
   }
 }
 
+// 한유지 방 숲 창: 창 너머에 종이를 겹쳐 오린 숲(달·먼 산·숲·호수·사슴·개구리)
+{
+  const { x1, x2, y1, y2 } = FWIN, cx = (x1 + x2) / 2;
+  let sd = 77; const rn = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+  const tex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAXANISO; return t; };
+  const flatM = (t, o = {}) => new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.04, fog: false, side: THREE.DoubleSide, ...o });
+  const layer = (t, wd, ht, px, py, pz, o) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(wd, ht), flatM(t, o)); m.position.set(px, py, pz); world.add(m); return m; };
+  // 창 뒤 상자(어느 각도에서 봐도 바깥 허공이 보이지 않게)
+  const boxM = new THREE.MeshBasicMaterial({ color: 0x16283a, side: THREE.BackSide, fog: false });
+  const shell = new THREE.Mesh(new THREE.BoxGeometry(x2 - x1 + 4, 7.4, 4.3), boxM); shell.position.set(cx, 3.2, -14.32); world.add(shell);
+  // 저녁 하늘 + 달
+  layer(tex(1024, 576, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#24466e'); gr.addColorStop(0.55, '#5d7fa2'); gr.addColorStop(0.8, '#d0a58c'); gr.addColorStop(1, '#e8c39a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    const mg = g.createRadialGradient(760, 120, 10, 760, 120, 110); mg.addColorStop(0, 'rgba(255,246,214,.7)'); mg.addColorStop(1, 'rgba(255,246,214,0)'); g.fillStyle = mg; g.fillRect(640, 0, 240, 240);
+    g.fillStyle = '#f6ecc9'; g.beginPath(); g.arc(760, 120, 38, 0, 6.3); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 60; i++) g.fillRect(rn() * w, rn() * h * 0.35, 2.5, 2.5);
+  }), x2 - x1 + 4, 6.6, cx, 3.4, -16.35);
+  // 먼 산 두 겹
+  const ridge = (col, base, amp) => tex(1024, 512, (g, w, h) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, h); let y = base; for (let px = 0; px <= w; px += 64) { y = base + (rn() - 0.5) * amp; g.lineTo(px, y); } g.lineTo(w, h); g.fill(); });
+  layer(ridge('#51708c', 190, 150), x2 - x1 + 3.6, 4.6, cx, 2.3, -16.0);
+  layer(ridge('#38586c', 270, 110), x2 - x1 + 3.4, 4.6, cx, 2.1, -15.65);
+  // 호숫가 건너 침엽수 띠
+  const pine = (g, px, by, s, col) => { g.fillStyle = col; for (let k = 0; k < 4; k++) { const yy = by - s * 0.25 * k, ww = s * (0.34 - k * 0.055); g.beginPath(); g.moveTo(px - ww, yy); g.lineTo(px, yy - s * 0.42); g.lineTo(px + ww, yy); g.fill(); } g.fillRect(px - s * 0.03, by, s * 0.06, s * 0.14); };
+  layer(tex(2048, 512, (g, w, h) => { for (let i = 0; i < 90; i++) pine(g, rn() * w, 400 + rn() * 40, 110 + rn() * 130, rn() < 0.5 ? '#24463f' : '#2d5348'); g.fillStyle = '#24463f'; g.fillRect(0, 420, w, 92); }), x2 - x1 + 3.2, 2.8, cx, 2.35, -15.25);
+  // 호수: 뒤로 갈수록 올라가게 기울여 창에서 잘 보이게
+  const LZ0 = -12.2, LZ1 = -15.2, LY0 = 0.45, LY1 = 1.55;
+  const lakeY = z => LY0 + (LY1 - LY0) * (LZ0 - z) / (LZ0 - LZ1);
+  const lake = new THREE.Mesh(new THREE.PlaneGeometry(x2 - x1 + 3, Math.hypot(LZ0 - LZ1, LY1 - LY0)), flatM(tex(1024, 512, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#8ea9b9'); gr.addColorStop(0.4, '#4d7f98'); gr.addColorStop(1, '#2b5670'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(248,232,190,.55)'; for (let i = 0; i < 26; i++) { const ww = 90 - i * 2.4 + rn() * 30; g.fillRect(730 - ww / 2 + (rn() - 0.5) * 30, 14 + i * 15, ww, 4); }
+    g.fillStyle = 'rgba(210,232,244,.35)'; for (let i = 0; i < 90; i++) g.fillRect(rn() * w, rn() * h, 20 + rn() * 70, 3);
+  })));
+  lake.rotation.x = -Math.PI / 2 + Math.atan2(LY1 - LY0, LZ0 - LZ1); lake.position.set(cx, (LY0 + LY1) / 2, (LZ0 + LZ1) / 2); world.add(lake);
+  // 사슴 (몸 + 천천히 고개 숙이는 머리)
+  const poly = (g, pts) => { g.beginPath(); pts.forEach(([a, b], i) => i ? g.lineTo(a, b) : g.moveTo(a, b)); g.closePath(); g.fill(); };
+  const deer = new THREE.Group(); deer.position.set(cx - 1.6, lakeY(-13.7), -13.7); world.add(deer);
+  layer(tex(512, 512, g => {
+    g.fillStyle = '#a9714a'; g.beginPath(); g.ellipse(230, 270, 140, 78, 0, 0, 6.3); g.fill();
+    for (const [lx, bend] of [[120, -10], [165, 8], [300, -6], [340, 12]]) poly(g, [[lx - 16, 290], [lx + 18, 290], [lx + bend + 7, 500], [lx + bend - 8, 500]]);
+    poly(g, [[94, 240], [62, 214], [100, 280]]);
+    g.fillStyle = '#e9d5b8'; g.beginPath(); g.ellipse(240, 310, 100, 30, 0, 0, 6.3); g.fill(); for (const [a, b] of [[170, 236], [212, 222], [190, 262], [250, 246]]) { g.beginPath(); g.arc(a, b, 7, 0, 6.3); g.fill(); }
+  }), 1.7, 1.7, 0, 0.83, 0, undefined);
+  const body = world.children[world.children.length - 1]; deer.add(body);
+  const neck = new THREE.Group(); neck.position.set(0.3, 0.83, 0.02); deer.add(neck);
+  const head = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), flatM(tex(384, 384, g => {
+    g.fillStyle = '#a9714a'; poly(g, [[40, 330], [150, 130], [215, 160], [130, 350]]);
+    g.beginPath(); g.ellipse(215, 135, 68, 45, 0.35, 0, 6.3); g.fill(); poly(g, [[180, 105], [135, 55], [205, 88]]);
+    g.strokeStyle = '#d9c4a0'; g.lineWidth = 11; g.lineCap = 'round'; for (const p of [[[205, 95], [200, 35], [165, 12]], [[200, 55], [235, 22]], [[225, 98], [255, 50], [295, 40]], [[250, 58], [258, 18]]]) { g.beginPath(); p.forEach(([a, b], i) => i ? g.lineTo(a, b) : g.moveTo(a, b)); g.stroke(); }
+    g.fillStyle = '#1d1712'; g.beginPath(); g.arc(230, 128, 7, 0, 6.3); g.fill(); g.beginPath(); g.arc(276, 162, 11, 0, 6.3); g.fill();
+  })));
+  head.position.set(0.33, 0.36, 0); neck.add(head);
+  // 양옆 큰 나무(가장 앞 겹) + 물가 갈대
+  const leafy = (g, px, py, r, cols) => { for (let i = 0; i < 70; i++) { g.fillStyle = cols[i % cols.length]; const a = rn() * 6.3, d = Math.sqrt(rn()) * r; g.beginPath(); g.ellipse(px + Math.cos(a) * d, py + Math.sin(a) * d * 0.8, 26, 15, rn() * 3, 0, 6.3); g.fill(); } };
+  const bigTree = tex(512, 1024, (g, w, h) => { g.fillStyle = '#17241f'; poly(g, [[190, h], [225, 300], [262, 300], [300, h]]); g.strokeStyle = '#17241f'; g.lineWidth = 18; for (const [a, b] of [[90, 330], [400, 260], [130, 180], [350, 130]]) { g.beginPath(); g.moveTo(245, 520 - rn() * 120); g.lineTo(a, b); g.stroke(); } for (const [a, b, r] of [[120, 270, 120], [380, 220, 130], [240, 130, 150], [150, 130, 90], [330, 360, 80]]) leafy(g, a, b, r, ['#1d3b30', '#27493a', '#163027']); });
+  layer(bigTree, 2.4, 4.8, x1 + 0.15, 2.7, -13.0); layer(bigTree, 2.2, 4.4, x2 - 0.25, 2.4, -13.35).scale.x = -1;
+  const reeds = tex(512, 256, (g, w, h) => { g.lineCap = 'round'; for (let i = 0; i < 90; i++) { const px = rn() * w, tl = 70 + rn() * 160; g.strokeStyle = rn() < 0.5 ? '#1f3d30' : '#2f5540'; g.lineWidth = 5; g.beginPath(); g.moveTo(px, h); g.quadraticCurveTo(px + (rn() - 0.5) * 30, h - tl * 0.6, px + (rn() - 0.5) * 70, h - tl); g.stroke(); if (rn() < 0.14) { g.fillStyle = '#6b4a2f'; g.beginPath(); g.ellipse(px, h - tl, 7, 24, 0, 0, 6.3); g.fill(); } } });
+  layer(reeds, 3.0, 1.3, x1 + 1.3, 1.05, -12.45); layer(reeds, 2.6, 1.1, x2 - 1.2, 0.95, -12.5);
+  // 연잎 위 개구리 (가끔 폴짝)
+  const padT = tex(256, 128, g => { g.fillStyle = '#3f7a4a'; g.beginPath(); g.moveTo(128, 64); g.ellipse(128, 64, 120, 56, 0, 0.35, 6.05); g.closePath(); g.fill(); });
+  const frogT = tex(256, 192, g => {
+    g.fillStyle = '#6fae4e'; g.beginPath(); g.ellipse(128, 130, 82, 52, 0, 0, 6.3); g.fill(); for (const a of [86, 170]) { g.beginPath(); g.arc(a, 76, 30, 0, 6.3); g.fill(); } for (const a of [58, 198]) { g.beginPath(); g.ellipse(a, 164, 44, 20, 0, 0, 6.3); g.fill(); }
+    g.fillStyle = '#d8e8a8'; g.beginPath(); g.ellipse(128, 148, 48, 28, 0, 0, 6.3); g.fill();
+    for (const a of [86, 170]) { g.fillStyle = '#f7f5e8'; g.beginPath(); g.arc(a, 72, 18, 0, 6.3); g.fill(); g.fillStyle = '#14180f'; g.beginPath(); g.arc(a + 3, 74, 9, 0, 6.3); g.fill(); }
+    g.strokeStyle = '#2f5a24'; g.lineWidth = 6; g.beginPath(); g.arc(128, 102, 34, 0.35, 2.8); g.stroke();
+  });
+  const frogs = [[cx + 0.5, -12.75, 0.58], [cx + 2.5, -13.3, 0.46], [cx - 3.0, -12.85, 0.42]].map(([px, pz, s], i) => {
+    const y = lakeY(pz) + 0.03, pad = layer(padT, s * 1.6, s * 0.8, px, y, pz); pad.rotation.x = lake.rotation.x;
+    const f = layer(frogT, s, s * 0.75, px, y + s * 0.34, pz + 0.04); return { f, base: f.position.y, ph: i * 2.1 };
+  });
+  // 비 올 때: 호수 물결과 빗방울
+  const rings = Array.from({ length: 14 }, (_, i) => { const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 32), new THREE.MeshBasicMaterial({ color: 0xe6f1fa, transparent: true, opacity: 0, depthWrite: false, fog: false })); m.rotation.x = lake.rotation.x; world.add(m); return { m, px: x1 + 0.6 + rn() * (x2 - x1 - 1.2), pz: -12.6 - rn() * 2.2, ph: i / 14 }; });
+  const NR = 160, rp = new Float32Array(NR * 3);
+  for (let i = 0; i < NR; i++) { rp[i * 3] = x1 + rn() * (x2 - x1); rp[i * 3 + 1] = 0.5 + rn() * 5; rp[i * 3 + 2] = -12.35 - rn() * 2.6; }
+  const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(rp, 3));
+  const rain = new THREE.Points(rg, new THREE.PointsMaterial({ color: 0xcfe3f5, size: 0.055, transparent: true, opacity: 0.8, fog: false })); rain.visible = false; rain.frustumCulled = false; world.add(rain);
+  // 얇은 나무 창틀 + 창살
+  const fm = new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 0.8 }), FW = 0.12;
+  const fb = (px, py, sx, sy) => { const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, 0.34), fm); b.position.set(px, py, -11.98); world.add(b); };
+  fb(cx, y1 - FW / 2, x2 - x1 + FW * 2, FW); fb(cx, y2 + FW / 2, x2 - x1 + FW * 2, FW); fb(x1 - FW / 2, (y1 + y2) / 2, FW, y2 - y1); fb(x2 + FW / 2, (y1 + y2) / 2, FW, y2 - y1);
+  for (const k of [1, 2]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, y2 - y1, 0.06), fm); b.position.set(x1 + (x2 - x1) * k / 3, (y1 + y2) / 2, -12.05); world.add(b); }
+  animCbs.push((dt, tt) => {
+    neck.rotation.z = -1.05 * smooth(0.55, 0.75, (tt % 11) / 11) * (1 - smooth(0.88, 1, (tt % 11) / 11));
+    for (const fr of frogs) { const p = (tt + fr.ph) % 6.5; fr.f.position.y = fr.base + (p < 0.55 ? Math.sin(p / 0.55 * Math.PI) * 0.32 : 0); }
+    const wet = SKYREF.rain || 0; rain.visible = wet > 0.05;
+    if (rain.visible) { for (let i = 0; i < NR; i++) { rp[i * 3 + 1] -= 4.5 * dt; if (rp[i * 3 + 1] < lakeY(rp[i * 3 + 2])) rp[i * 3 + 1] = 5.2; } rg.attributes.position.needsUpdate = true; }
+    for (const r of rings) { const a = (tt * 0.8 + r.ph) % 1; r.m.visible = wet > 0.05; r.m.position.set(r.px, lakeY(r.pz) + 0.02, r.pz); r.m.scale.setScalar(0.05 + a * 0.28); r.m.material.opacity = 0.7 * wet * (1 - a); }
+  });
+}
+
 // 한유지 방 배경음(직접 채집한 새소리·자연 소리): 방에 있고 영상이 멈춰 있을 때만, 재생하면 바로 끔
 {
   const bg_ = new Audio('assets/rooms/B/ambient.mp3'); bg_.loop = true; bg_.preload = 'auto';
@@ -815,7 +910,7 @@ for (const [k, r] of Object.entries(RB)) {
     const tCloud = inside ? smooth(29.5, 32.5, vt) * (1 - smooth(37.0, 40.5, vt)) : 0;
     const tPud = inside ? smooth(31, 34, vt) * (1 - smooth(52, 54, vt)) : 0;
     const k = 1 - Math.exp(-dt * 3);
-    wRain += (tRain - wRain) * k; wCloud += (tCloud - wCloud) * k; wPud += (tPud - wPud) * k * 0.5;
+    SKYREF.rain = wRain; wRain += (tRain - wRain) * k; wCloud += (tCloud - wCloud) * k; wPud += (tPud - wPud) * k * 0.5;
     const S = SKYREF;
     if (S.skyMat) {   // 흐린 하늘: 푸른 하늘이 회청색으로, 햇빛은 약하게
       S.skyMat.color.setRGB(1 - 0.46 * wCloud, 1 - 0.38 * wCloud, 1 - 0.24 * wCloud);
