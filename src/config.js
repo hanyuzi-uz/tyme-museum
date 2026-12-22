@@ -9,7 +9,7 @@ export const CONFIG = {
   // 시작 벽(동굴 입구)에 표시: 팀 이름 · 전시 이름 · 팀원
   team: 'TYME',
   exhibition: '타임랩스(TYME-lapse)',
-  members: ['권은영', '한유지', '박민호', '장태원'],
+  members: ['권은영', '박민호', '장태원', '한유지'],
 
   // 기획의도 벽(동굴 끝 검은 벽)에 한 번에 표시되는 문장
   intent: {
