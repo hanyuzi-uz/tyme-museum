@@ -59,7 +59,7 @@ export const CONFIG = {
   // 예) works: [{ src: 'assets/rooms/A/작품1.mp4', title: '작품 제목' }]
   rooms: {
     A: { label: 'ROOM A', title: '방 제목 미정', artist: '권은영', ratio: [16, 9], accent: 0xe0584d, light: 0xff6a5a, lightI: 110, works: [] },
-    B: { label: 'ROOM B', title: '공명', custom: true, artist: '한유지', ratio: [4, 3],  accent: 0x3fb8b0, light: 0x4fd1c5, lightI: 110, works: [{ src: 'assets/rooms/B/final-loud.mp4', title: '공명' }] },
+    B: { label: 'ROOM B', title: '공명', custom: true, artist: '한유지', ratio: [4, 3],  accent: 0x3fb8b0, light: 0x4fd1c5, lightI: 110, works: [{ src: 'assets/rooms/B/final-web.mp4', title: '공명' }] },
     C: { label: 'ROOM C', title: 'feel my rhythm', artist: '박민호', ratio: [16, 9], accent: 0x3d63ff, light: 0x5a7bff, lightI: 22,  works: [] },
     D: { label: 'ROOM D', title: '시선의 틈', custom: true, artist: '장태원', ratio: [16, 9], accent: 0xb4b6be, light: 0xdfe6ee, lightI: 14, music: 'assets/rooms/D/music.mp3', works: [{ src: 'assets/rooms/D/media-art.mp4', title: '미디어아트' }] },   // 검은 커튼 · 격자 천장 · 작품 양옆 스포트 · 바닥 문양(잔물결/블라인드 빛) · 방 안 배경음
   },

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CONFIG } from './config.js?v=20261222i';
+import { CONFIG } from './config.js?v=20261222j';
 
 
 const $ = id => document.getElementById(id);
@@ -270,7 +270,7 @@ for (const [zz, c] of [[-12 - T / 4, OUT], [-12 + T / 4, TEAL]]) {
 addCollider(10 - T / 2, 25 + T / 2, -12 - T / 2, -12 + T / 2);
 colorBox(9.9, BH / 2, -11.2, 0.2, BH, 2.0, OUT); colorBox(10.11, BH / 2, -11.15, 0.22, BH, 2.1, TEAL); addCollider(9.8, 10.2, -12.2, -10.2);
 colorBox(16, BH / 2, T / 4, 12, BH, T / 2, BLACK); addCollider(10 - T / 2, 22 + T / 2, -T / 2, T / 2);   // 벽 (장태원 방 쪽 반쪽은 통벽)
-const WIN = { x1: 12.4, x2: 19.6, y1: 1.0, y2: 6.4 };   // 한유지 방 오른쪽 벽의 창 (4:3 = 7.2 × 5.4m)
+const WIN = { x1: 11.2, x2: 20.8, y1: 0.6, y2: 7.8 };   // 한유지 방 오른쪽 벽의 창 (4:3 = 9.6 × 7.2m)
 colorBox((10 + WIN.x1) / 2, BH / 2, -T / 4, WIN.x1 - 10, BH, T / 2, TEAL); colorBox((WIN.x2 + 22) / 2, BH / 2, -T / 4, 22 - WIN.x2, BH, T / 2, TEAL);
 colorBox((WIN.x1 + WIN.x2) / 2, WIN.y1 / 2, -T / 4, WIN.x2 - WIN.x1, WIN.y1, T / 2, TEAL); colorBox((WIN.x1 + WIN.x2) / 2, (WIN.y2 + BH) / 2, -T / 4, WIN.x2 - WIN.x1, BH - WIN.y2, T / 2, TEAL);
 wall(22, 0, 25, 0, BH, 0, TEAL, OUT);     wall(10, 10, 22, 10, ROOM_H, 0, BLACK, OUT);
@@ -333,7 +333,6 @@ function skyWindow(x, z, w, d, y) {   // 어두운 천장에 큰 창이 뚫려 �
   // 보름달 (천장 창 안에서 보이는 자리) + 달무리
   const MX = 1120, MY = 960, halo = g.createRadialGradient(MX, MY, 40, MX, MY, 420); halo.addColorStop(0, 'rgba(215,230,255,.55)'); halo.addColorStop(0.3, 'rgba(180,205,255,.18)'); halo.addColorStop(1, 'rgba(180,205,255,0)'); g.fillStyle = halo; g.fillRect(0, 0, 2048, 2048);
   g.fillStyle = '#f4f1de'; g.beginPath(); g.arc(MX, MY, 62, 0, 6.3); g.fill();
-  g.fillStyle = 'rgba(170,175,170,.35)'; for (const [dx, dy, r] of [[-20, -14, 15], [18, 10, 11], [-4, 28, 8], [26, -22, 7]]) { g.beginPath(); g.arc(MX + dx, MY + dy, r, 0, 6.3); g.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAXANISO;
   const sky = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), new THREE.MeshBasicMaterial({ map: t, fog: false, side: THREE.DoubleSide }));
   sky.rotation.x = Math.PI / 2; sky.position.set(wx - 4, y + 14, z); world.add(sky);
@@ -780,6 +779,17 @@ for (const [k, r] of Object.entries(RB)) {
     ui.add(basicPlane(1.3, 1.3, it, { transparent: true, depthWrite: false }));
     scr.userData.kind = 'video'; scr.userData.video = v; pickables.push(scr);
     const VB = { v, room: rb, restart: true, start: START, ui }; roomBVideo = VB; videos.push(VB);
+    // 영상이 실제로 움직이기 전까지는 대표 장면을 보여줌 (흰 종이 화면·로딩 중 빈 화면 방지)
+    const poster = basicPlane(ww, wh, null, { color: 0x222222, side: THREE.FrontSide }); poster.rotation.y = Math.PI; poster.position.set(cx, cy, -0.02); world.add(poster);
+    loadTex('./assets/rooms/B/poster.jpg', t => { if (t) { poster.material.map = t; poster.material.color.set(0xffffff); poster.material.needsUpdate = true; } });
+    const lc = document.createElement('canvas'); lc.width = 512; lc.height = 96; const lg = lc.getContext('2d');
+    lg.fillStyle = 'rgba(12,12,14,.7)'; lg.fillRect(0, 0, 512, 96); lg.fillStyle = '#fff'; lg.font = `700 40px ${FONT}`; lg.textAlign = 'center'; lg.textBaseline = 'middle'; lg.fillText('불러오는 중…', 256, 50);
+    const lt = new THREE.CanvasTexture(lc); lt.colorSpace = THREE.SRGBColorSpace;
+    const loading = basicPlane(2.4, 0.45, lt, { transparent: true, depthWrite: false }); loading.rotation.y = Math.PI; loading.position.set(cx, cy - 1.3, -0.04); world.add(loading);
+    animCbs.push(() => {
+      if (!VB.in) VB.shown = false; else if (!v.paused && !v.seeking && v.currentTime > START + 0.15) VB.shown = true;
+      poster.visible = !VB.shown; loading.visible = !v.paused && (!VB.shown || v.readyState < 3);
+    });
     // 접속 후 영상을 통째로 미리 받아 두었다가(메모리) 방 밖에 있을 때 교체. 다 받기 전에 방에 들어오면 중단해 재생이 끊기지 않게 함
     if (!IS_MOBILE) setTimeout(() => { if (VB.in) return; VB.abort = new AbortController(); fetch(wk.src, { signal: VB.abort.signal }).then(r => r.ok ? r.blob() : Promise.reject()).then(b => { VB.blobUrl = URL.createObjectURL(b); }).catch(() => { }); }, 2500);
   }
