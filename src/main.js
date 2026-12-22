@@ -313,7 +313,7 @@ floor(0, 13, 8, 6, 'rock');
 floor(0, (16 + TUN_END) / 2, 5, TUN_END - 16, 'rock');
 ceiling(0, 0, 20, 20, HUB_H);
 const SKYREF = {};   // 한유지 방 하늘(날씨 연동용 참조)
-function skyWindow(x, z, w, d, y) {   // 어두운 천장에 큰 창이 뚫려 있고, 그 너머로 진짜 하늘 + 햇빛이 쏟아짐
+function skyWindow(x, z, w, d, y) {   // 어두운 천장에 큰 창이 뚫려 있고, 그 너머로 밤하늘 + 달빛이 들어옴
   const HW = 6.3, HD = 4.8, OX = 0.6;               // 창 반폭, 반깊이, 중심 x 오프셋
   const shape = new THREE.Shape(); shape.moveTo(-w / 2, -d / 2); shape.lineTo(w / 2, -d / 2); shape.lineTo(w / 2, d / 2); shape.lineTo(-w / 2, d / 2); shape.closePath();
   const hole = new THREE.Path(); hole.moveTo(OX - HW, -HD); hole.lineTo(OX + HW, -HD); hole.lineTo(OX + HW, HD); hole.lineTo(OX - HW, HD); hole.closePath(); shape.holes.push(hole);
@@ -323,21 +323,25 @@ function skyWindow(x, z, w, d, y) {   // 어두운 천장에 큰 창이 뚫려 �
   // 창틀 안쪽 벽 (두께감)
   const wallM = new THREE.MeshStandardMaterial({ color: 0x101114, roughness: 1, side: THREE.DoubleSide });
   for (const [px, pz, sx, sz] of [[wx, z - HD, HW * 2, 0.02], [wx, z + HD, HW * 2, 0.02], [wx - HW, z, 0.02, HD * 2], [wx + HW, z, 0.02, HD * 2]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.7, sz), wallM); m.position.set(px, y + 0.35, pz); world.add(m); }
-  // 하늘 그림: 푸른 하늘 + 자연스러운 뭉게구름 + 해 쪽의 밝은 빛
+  // 하늘 그림: 달밤 (남색 하늘 + 별 + 옅은 구름 + 보름달)
   const c = document.createElement('canvas'); c.width = c.height = 2048; const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 0, 0, 2048); gr.addColorStop(0, '#2a6fc0'); gr.addColorStop(0.55, '#5fa4e0'); gr.addColorStop(1, '#a9d3f2'); g.fillStyle = gr; g.fillRect(0, 0, 2048, 2048);
+  const gr = g.createLinearGradient(0, 0, 0, 2048); gr.addColorStop(0, '#060d24'); gr.addColorStop(0.55, '#10234a'); gr.addColorStop(1, '#1f3a66'); g.fillStyle = gr; g.fillRect(0, 0, 2048, 2048);
   let sd = 21; const rn = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
-  const puff = (cx, cy, r, a) => { const rg = g.createRadialGradient(cx, cy - r * 0.15, 0, cx, cy, r); rg.addColorStop(0, `rgba(255,255,255,${a})`); rg.addColorStop(0.55, `rgba(246,250,255,${a * 0.75})`); rg.addColorStop(1, 'rgba(235,244,255,0)'); g.fillStyle = rg; g.beginPath(); g.arc(cx, cy, r, 0, 6.3); g.fill(); };
-  for (let b = 0; b < 7; b++) { const bx = 150 + rn() * 1750, by = 250 + rn() * 1500, n = 16 + Math.floor(rn() * 12); for (let i = 0; i < n; i++) puff(bx + (rn() - 0.5) * 420, by + (rn() - 0.5) * 110, 60 + rn() * 110, 0.5 + rn() * 0.4); for (let i = 0; i < 8; i++) { const rg = g.createRadialGradient(bx + (rn() - 0.5) * 380, by + 60 + rn() * 40, 0, bx, by + 90, 120); rg.addColorStop(0, 'rgba(150,170,200,.18)'); rg.addColorStop(1, 'rgba(150,170,200,0)'); g.fillStyle = rg; g.fillRect(bx - 260, by, 520, 200); } }
-  const sun = g.createRadialGradient(560, 520, 0, 560, 520, 760); sun.addColorStop(0, 'rgba(255,252,235,.95)'); sun.addColorStop(0.12, 'rgba(255,244,205,.6)'); sun.addColorStop(0.5, 'rgba(255,236,190,.12)'); sun.addColorStop(1, 'rgba(255,236,190,0)'); g.fillStyle = sun; g.fillRect(0, 0, 2048, 2048);
+  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(235,242,255,${0.3 + rn() * 0.7})`; g.beginPath(); g.arc(rn() * 2048, rn() * 2048, 0.8 + rn() * rn() * 3.2, 0, 6.3); g.fill(); }
+  const puff = (cx, cy, r, a) => { const rg = g.createRadialGradient(cx, cy, 0, cx, cy, r); rg.addColorStop(0, `rgba(150,175,215,${a})`); rg.addColorStop(1, 'rgba(150,175,215,0)'); g.fillStyle = rg; g.beginPath(); g.arc(cx, cy, r, 0, 6.3); g.fill(); };
+  for (let b = 0; b < 7; b++) { const bx = 150 + rn() * 1750, by = 250 + rn() * 1500; for (let i = 0; i < 18; i++) puff(bx + (rn() - 0.5) * 460, by + (rn() - 0.5) * 100, 60 + rn() * 100, 0.07 + rn() * 0.09); }
+  // 보름달 (천장 창 안에서 보이는 자리) + 달무리
+  const MX = 1120, MY = 960, halo = g.createRadialGradient(MX, MY, 40, MX, MY, 420); halo.addColorStop(0, 'rgba(215,230,255,.55)'); halo.addColorStop(0.3, 'rgba(180,205,255,.18)'); halo.addColorStop(1, 'rgba(180,205,255,0)'); g.fillStyle = halo; g.fillRect(0, 0, 2048, 2048);
+  g.fillStyle = '#f4f1de'; g.beginPath(); g.arc(MX, MY, 62, 0, 6.3); g.fill();
+  g.fillStyle = 'rgba(170,175,170,.35)'; for (const [dx, dy, r] of [[-20, -14, 15], [18, 10, 11], [-4, 28, 8], [26, -22, 7]]) { g.beginPath(); g.arc(MX + dx, MY + dy, r, 0, 6.3); g.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAXANISO;
   const sky = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), new THREE.MeshBasicMaterial({ map: t, fog: false, side: THREE.DoubleSide }));
   sky.rotation.x = Math.PI / 2; sky.position.set(wx - 4, y + 14, z); world.add(sky);
-  // 햇빛: 창에서 비스듬히 내려오는 조명 + 은은한 빛줄기
-  const skyL1 = spot(wx - 5.5, y + 6.0, z - 2.0, wx + 3.0, 0, z + 0.6, 0xfff0d0, 520, Math.PI / 5, 0.75);
-  const skyL2 = spot(wx - 2.0, y + 4.0, z + 1.0, wx + 1.0, 0, z, 0xfff6e0, 160, Math.PI / 3.2, 0.95);   // 창 전체에서 번지는 하늘빛
+  // 달빛: 창에서 비스듬히 내려오는 조명 + 은은한 빛줄기
+  const skyL1 = spot(wx - 5.5, y + 6.0, z - 2.0, wx + 3.0, 0, z + 0.6, 0xaac4ff, 300, Math.PI / 5, 0.75);
+  const skyL2 = spot(wx - 2.0, y + 4.0, z + 1.0, wx + 1.0, 0, z, 0x9db8f0, 110, Math.PI / 3.2, 0.95);   // 창 전체에서 번지는 하늘빛
   const ac = document.createElement('canvas'); ac.width = 4; ac.height = 128; const ag = ac.getContext('2d'); const agr = ag.createLinearGradient(0, 0, 0, 128); agr.addColorStop(0, '#000000'); agr.addColorStop(0.4, '#cccccc'); agr.addColorStop(1, '#000000'); ag.fillStyle = agr; ag.fillRect(0, 0, 4, 128);
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 4.2, y, 40, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0c8, alphaMap: new THREE.CanvasTexture(ac), transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 4.2, y, 40, 1, true), new THREE.MeshBasicMaterial({ color: 0x9fbcff, alphaMap: new THREE.CanvasTexture(ac), transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   beam.position.set(wx + 0.6, y / 2, z + 0.2); beam.rotation.z = 0.12; beam.rotation.x = -0.1; world.add(beam);
   Object.assign(SKYREF, { skyMat: sky.material, lights: [skyL1, skyL2], I: [skyL1.intensity, skyL2.intensity], beamMat: beam.material, beamOp: beam.material.opacity });
 }
@@ -380,12 +384,12 @@ const flickerA = [];   // 권은영 방(A) 조명: 불안하게 깜빡이고 흔
 // 전시실 안: 약한 테마색 + 작품마다 좁은 스포트(빛이 작품 쪽으로 모임)
 for (const [k, r] of Object.entries(RB)) {
   const rc = CONFIG.rooms[k], east = r.far === 'E', cz = (r.z1 + r.z2) / 2, n = Math.max(1, rc.works.length);
-  { const rp = point((r.x1 + r.x2) / 2, (r.h || ROOM_H) - 0.9, cz, rc.light, rc.lightI * 0.6, (r.z2 - r.z1) / 2 + 0.3); if (k === 'A') flickerA.push({ l: rp, I: rp.intensity, home: rp.position.clone(), sway: 0.3 }); }
+  { const rp = point((r.x1 + r.x2) / 2, (r.h || ROOM_H) - 0.9, cz, k === 'B' ? 0x6f8fd6 : rc.light, rc.lightI * 0.6, (r.z2 - r.z1) / 2 + 0.3); if (k === 'A') flickerA.push({ l: rp, I: rp.intensity, home: rp.position.clone(), sway: 0.3 }); }
   const wx = east ? r.x2 - T / 2 : r.x1 + T / 2;
   if (k === 'D') continue;   // 장태원 방은 전용 조명(작품 양옆 스포트)을 따로 설치
   for (let i = 0; i < n; i++) {
     const zc = n === 1 ? cz : cz + (i === 0 ? -2.5 : 2.5);
-    const sp = k === 'B' ? spot(16, BH - 1.0, -7.5, 16, 3.5, 0, 0xfff1de, 230, Math.PI / 5, 0.95)   // 한유지 방: 창(영상) 쪽 벽을 은은히 비춤 (영상 화면은 조명 영향을 받지 않아 훼손 없음)
+    const sp = k === 'B' ? spot(16, BH - 1.0, -7.5, 16, 3.5, 0, 0xc9d9ff, 190, Math.PI / 5, 0.95)   // 한유지 방: 창(영상) 쪽 벽을 은은히 비춤 (영상 화면은 조명 영향을 받지 않아 훼손 없음)
       : spot(wx + (east ? -5.2 : 5.2), 5.2, zc, wx, 2.3, zc, k === 'D' ? rc.light : 0xfff1de, k === 'D' ? 520 : 330, k === 'D' ? Math.PI / 4 : Math.PI / 8, 0.9); if (k === 'A') flickerA.push({ l: sp, I: sp.intensity, home: sp.position.clone(), sway: 0.9 });
   }
 }
@@ -600,7 +604,7 @@ function exitAerial() {
   });
   group.rotation.y = -Math.PI / 2; group.position.set(cx + 3.6, 0, cz + 0.6); world.add(group);
   addCollider(group.position.x - 0.5, group.position.x + 0.5, group.position.z + 0.15 - 0.5, group.position.z + 0.15 + 0.5);
-  spot(cx - 3.5, rb.h - 0.6, cz + 0.6, cx + 1, 3.2, cz + 0.6, 0xf4f1ea, 420, Math.PI / 4, 0.8);      // 나무를 비추는 빛 (종이 결이 보이게)
+  spot(cx - 3.5, rb.h - 0.6, cz + 0.6, cx + 1, 3.2, cz + 0.6, 0xc2d4ff, 300, Math.PI / 4, 0.8);      // 나무를 비추는 빛 (종이 결이 보이게)
 }
 
 // 방 왼쪽(북쪽 벽 쪽): 종이로 오린 강아지와 고양이 (그림 그대로 잘라낸 얇은 종이 + 겹쳐 붙인 두께 + 그림자)
