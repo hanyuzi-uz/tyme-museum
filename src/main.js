@@ -398,14 +398,17 @@ for (const [k, r] of Object.entries(RB)) {
       fragmentShader: 'uniform vec3 col; uniform float op; varying vec2 vU; varying vec3 vN, vV; void main(){ float e = pow(abs(dot(normalize(vN), normalize(vV))), 2.2); gl_FragColor = vec4(col, op * e * pow(vU.y, 1.3)); }',
     });
     const beams = [];
-    for (const dz of [-2.4, 0, 2.4]) {
-      const org = new THREE.Vector3(lx, hy, cz + dz), tgt = new THREE.Vector3(wx, 2.0, cz + dz * 0.55), d = tgt.clone().sub(org), L = d.length();
-      const l = spot(lx, hy, cz + dz, tgt.x, tgt.y, tgt.z, RED_L, 120, 0.34, 0.8, 8); flickerA.push({ l, I: l.intensity, home: l.position.clone(), sway: 0 });
-      const cg = new THREE.CylinderGeometry(0.07, 0.75, L, 48, 1, true); cg.translate(0, -L / 2, 0);
-      const beam = new THREE.Mesh(cg, beamMat());
-      beam.position.copy(org); beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), d.normalize()); world.add(beam); beams.push(beam);
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.26, 20), can); body.position.set(lx, ROOM_H - 0.15, cz + dz); world.add(body);
-      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.085, 20), new THREE.MeshBasicMaterial({ color: 0xff6a5a, side: THREE.DoubleSide, fog: false })); lens.rotation.x = Math.PI / 2; lens.position.set(lx, ROOM_H - 0.29, cz + dz); world.add(lens);
+    for (const dz of [-3.9, 0, 3.9]) {   // 빛기둥은 작품(폭 6m) 양옆에만: 화면 앞을 지나가지 않게
+      const side = dz !== 0, fx = side ? wx + dir_ * 1.1 : lx;
+      const org = new THREE.Vector3(fx, hy, cz + dz), tgt = new THREE.Vector3(side ? wx + dir_ * 0.45 : wx, side ? 0 : 4.9, cz + dz), d = tgt.clone().sub(org), L = d.length();
+      const l = spot(fx, hy, cz + dz, tgt.x, tgt.y, tgt.z, RED_L, 120, 0.34, 0.8, 8); flickerA.push({ l, I: l.intensity, home: l.position.clone(), sway: 0 });
+      if (side) {
+        const cg = new THREE.CylinderGeometry(0.07, 0.6, L, 48, 1, true); cg.translate(0, -L / 2, 0);
+        const beam = new THREE.Mesh(cg, beamMat());
+        beam.position.copy(org); beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), d.normalize()); world.add(beam); beams.push(beam);
+      }
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.26, 20), can); body.position.set(fx, ROOM_H - 0.15, cz + dz); world.add(body);
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.085, 20), new THREE.MeshBasicMaterial({ color: 0xff6a5a, side: THREE.DoubleSide, fog: false })); lens.rotation.x = Math.PI / 2; lens.position.set(fx, ROOM_H - 0.29, cz + dz); world.add(lens);
     }
     // 작품 앞 바닥에 모이는 붉은 빛
     const px = wx + dir_ * 1.7;
