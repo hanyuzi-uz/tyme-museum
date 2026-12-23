@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CONFIG } from './config.js?v=20261223j';
+import { CONFIG } from './config.js?v=20261223k';
 
 
 const $ = id => document.getElementById(id);
@@ -382,7 +382,7 @@ function spot(x, y, z, tx, ty, tz, color, intensity, angle, pen = 0.6, dist = 0)
 }
 // 중앙 홀: 받침대에 모이는 극장형 조명
 const hallMain = spot(0, 9.6, 0, 0, 0.9, 0, 0xfff3e0, 1100, Math.PI / 6, 0.85);
-const roomName = rc => { const [l, r] = rc.bracket || '<>'; return `${l}${rc.title || '제목 미정'}${r}`; };
+const roomName = rc => `<${rc.title || '제목 미정'}>`;
 const FACES = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
 // 전시실 입구 위: 테마 색이 홀로 새어 나옴
 point(-8.8, 3.4, -5, CONFIG.rooms.A.light, 40, 4.6);   // 문 앞 빛: 도달 거리를 줄여 옆방(박민호)으로 새지 않게
@@ -1400,8 +1400,8 @@ function noiseBuf(sec) {
 function stepSound() {
   if (!actx || !soundOn) return;
   const s = actx.createBufferSource(); s.buffer = noiseBuf(0.14);
-  const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 380;
-  const g = actx.createGain(); g.gain.setValueAtTime(0.0001, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.9, actx.currentTime + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 0.14);
+  const f = actx.createBiquadFilter(); const inCorridor = camera.position.z > 10.5; f.type = 'lowpass'; f.frequency.value = inCorridor ? 520 : 380;   // 복도 발소리는 배경음악에 묻히지 않게 더 크게
+  const g = actx.createGain(); g.gain.setValueAtTime(0.0001, actx.currentTime); g.gain.exponentialRampToValueAtTime(inCorridor ? 2.6 : 0.9, actx.currentTime + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 0.14);
   s.connect(f); f.connect(g); g.connect(masterGain); s.start();
 }
 function swishSound(dur = 1.6, low = 300, high = 2200, vol = 0.5) {
@@ -1613,7 +1613,7 @@ controls.addEventListener('unlock', () => {
 
 // ---------------------------------------------------------------- 우클릭 메뉴 (홈 / 전시실 바로가기)
 const SPOTS = {
-  home: { x: 0, z: 7.6, yaw: 0, label: '홈 (중앙 홀)' },
+  home: { x: 0, z: 7.6, yaw: 0, label: '중앙홀' },
   A: { x: -11.4, z: -5, yaw: Math.PI / 2 },  B: { x: 11.4, z: -5, yaw: -Math.PI / 2 },
   C: { x: -11.4, z: 5, yaw: Math.PI / 2 },   D: { x: 11.4, z: 5, yaw: -Math.PI / 2 },
 };
@@ -1696,7 +1696,7 @@ const mx = x => (x - XMIN) / XSPAN * MAP_W, mz = z => (zf(z) - ZMIN) / (ZM - ZMI
   rect(-22, -10, -10, 0, '#7a2f2a'); rect(10, -10, 22, 0, '#1f6a68'); rect(-22, 0, -10, 10, '#3a3b40'); rect(10, 0, 22, 10, '#3a3b40');
   g.save(); g.translate(mx(0), mz(0)); g.rotate(HUB_ROT); const ph = (PED * 2) / XSPAN * MAP_W; g.fillStyle = '#8a8c96'; g.fillRect(-ph / 2, -ph / 2, ph, ph); g.restore();
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 15px ${FONT}`; g.fillStyle = '#f1efe9';
-  for (const [k, x, z] of [['A', -16, -5], ['B', 16, -5], ['C', -16, 5], ['D', 16, 5]]) { g.font = `700 10px ${FONT}`; g.fillText(CONFIG.rooms[k].bracket ? roomName(CONFIG.rooms[k]) : CONFIG.rooms[k].title || '제목 미정', mx(x), mz(z) - 8); g.font = `700 14px ${FONT}`; g.fillText(CONFIG.rooms[k].artist, mx(x), mz(z) + 8); }
+  for (const [k, x, z] of [['A', -16, -5], ['B', 16, -5], ['C', -16, 5], ['D', 16, 5]]) { g.font = `700 10px ${FONT}`; g.fillText(CONFIG.rooms[k].title || '제목 미정', mx(x), mz(z) - 8); g.font = `700 14px ${FONT}`; g.fillText(CONFIG.rooms[k].artist, mx(x), mz(z) + 8); }
   g.fillText('홀', mx(0), mz(8.4)); g.font = `400 12px ${FONT}`; g.fillText('기획의도', mx(0), mz(13)); g.fillText('복도 (누르면 입구로)', mx(0), mz(33));
   const mg = me.getContext('2d');
   window.__drawMe = () => {

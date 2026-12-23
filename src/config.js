@@ -93,7 +93,7 @@ export const CONFIG = {
           ["관람객은 자연의 소리에 집중하며 잊고 있던 동심을 떠올리고,", "곁에 있는 존재를 다시 바라보기를 바란다."],
         ],
       } },
-    C: { label: 'ROOM C', title: 'Feel My Rhythm', bracket: '[]', custom: true, artist: '박민호', ratio: [16, 9], accent: 0x3d63ff, light: 0x5a7bff, lightI: 22,
+    C: { label: 'ROOM C', title: 'Feel My Rhythm', custom: true, artist: '박민호', ratio: [16, 9], accent: 0x3d63ff, light: 0x5a7bff, lightI: 22,
       // loop: 정면 벽(들어오면 자동 재생·반복), main: 오른쪽 벽(클릭 재생, 재생 중엔 loop 소리를 끔)
       works: [{ src: 'assets/rooms/C/dance-loop.mp4', title: '色空 무용 루프' }, { src: 'assets/rooms/C/main.mp4', title: '色空' }],
       // 왼쪽 벽 설명문: 왼쪽 단 한글, 오른쪽 단 영어
