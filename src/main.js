@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CONFIG } from './config.js?v=20261223i';
+import { CONFIG } from './config.js?v=20261223j';
 
 
 const $ = id => document.getElementById(id);
@@ -747,8 +747,15 @@ for (const [k, r] of Object.entries(RB)) {
 // 권은영 방: 옆 벽에 흰 글씨로 작품 기획 의도
 {
   const st = CONFIG.rooms.A.statement, rm = RB.A, W = 7.4, H = 4.0;
-  const tex = cardTexture(W, H, [{ text: st.title, size: 62, color: '#ffffff', weight: 700, gap: 44 }, ...st.lines.map(t => ({ text: t, size: 34, color: '#ffffff', gap: 30, balance: true }))], { bg: 'rgba(0,0,0,0)', ppm: 220, align: 'left', pad: 0, padX: 20, vcenter: true });
+  const tex = cardTexture(W, H, [{ text: st.work, size: 62, color: '#ffffff', weight: 700, gap: 14 }, { text: st.title, size: 40, color: '#ffffff', gap: 40 }, ...st.lines.map(t => ({ text: t, size: 34, color: '#ffffff', gap: 30, balance: true }))], { bg: 'rgba(0,0,0,0)', ppm: 220, align: 'left', pad: 0, padX: 20, vcenter: true });
   const m = basicPlane(W, H, tex, { transparent: true, depthWrite: false }); m.position.set((rm.x1 + rm.x2) / 2, 2.55, rm.z1 + T / 2 + 0.015); world.add(m);
+}
+
+// 장태원 방: 왼쪽(북쪽) 커튼 앞에 흰 글씨로 작품의도
+{
+  const st = CONFIG.rooms.D.statement, rm = RB.D, W = 5.8, H = 3.4;
+  const tex = cardTexture(W, H, [{ text: st.title, size: 62, color: '#ffffff', weight: 700, gap: 44 }, ...st.lines.map(t => ({ text: t, size: 40, color: '#ffffff', gap: 30, balance: true }))], { bg: 'rgba(0,0,0,0)', ppm: 220, align: 'left', pad: 0, padX: 20, vcenter: true });
+  const m = basicPlane(W, H, tex, { transparent: true, depthWrite: false }); m.position.set((rm.x1 + rm.x2) / 2 - 1.2, 2.5, rm.z1 + T / 2 + 0.27); world.add(m);   // 커튼 주름보다 앞
 }
 
 // 한유지 방: 나무 왼쪽 벽에 흰 글씨로 작품 설명

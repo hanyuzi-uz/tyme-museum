@@ -71,9 +71,10 @@ export const CONFIG = {
   // works: 영상/이미지 파일 (비어 있으면 회색 자리표시가 나옵니다)
   // 예) works: [{ src: 'assets/rooms/A/작품1.mp4', title: '작품 제목' }]
   rooms: {
-    A: { label: 'ROOM A', title: '방 제목 미정', artist: '권은영', ratio: [16, 9], accent: 0xe0584d, light: 0xff6a5a, lightI: 110, works: [{ src: 'assets/rooms/A/media-art.mp4', title: '미디어아트' }],
+    A: { label: 'ROOM A', title: '역설', artist: '권은영', ratio: [16, 9], accent: 0xe0584d, light: 0xff6a5a, lightI: 110, works: [{ src: 'assets/rooms/A/media-art.mp4', title: '불완전 =? 완전' }],
       // 벽면에 흰 글씨로 적히는 작품 기획 의도
       statement: {
+        work: '불완전 =? 완전',   // 작품 제목
         title: '작품 기획 의도',
         lines: [
           '완벽함을 요구하는 현대 사회에서 불완전함은 극복해야 할 결점이자 도태의 이유로 여겨진다. 우리는 사회가 정한 완벽함의 기준에 도달하지 못할 때 불안을 느낀다. 그러나 인간은 본질적으로 불완전하며, 그로 인해 불안을 느끼는 것 또한 자연스러운 일이다.',
@@ -109,7 +110,16 @@ export const CONFIG = {
           "The title 《色空》 derives from a phrase in the Heart Sutra that brings these two ideas together: “Form is emptiness; emptiness is form” (色卽是空 空卽是色). Form is emptiness, and emptiness is form. This verse echoes Koo’s loop, in which following one side inevitably leads to the other, and resonates with Klein’s notion of the void in its understanding of emptiness as fullness. In this video, which begins and ends in darkness, the body as form empties itself by releasing sand, and the resulting void is filled once again with International Klein Blue sand.",
         ] },
       } },
-    D: { label: 'ROOM D', title: '시선의 틈', custom: true, artist: '장태원', ratio: [16, 9], accent: 0xb4b6be, light: 0xdfe6ee, lightI: 14, music: 'assets/rooms/D/music.mp3', works: [{ src: 'assets/rooms/D/media-art.mp4', title: '미디어아트' }] },   // 검은 커튼 · 격자 천장 · 작품 양옆 스포트 · 바닥 문양(잔물결/블라인드 빛) · 방 안 배경음
+    D: { label: 'ROOM D', title: '시선의 틈', custom: true, artist: '장태원', ratio: [16, 9], accent: 0xb4b6be, light: 0xdfe6ee, lightI: 14, music: 'assets/rooms/D/music.mp3', works: [{ src: 'assets/rooms/D/media-art.mp4', title: '미디어아트' }],
+      // 왼쪽 벽에 흰 글씨로 적히는 작품의도
+      statement: {
+        title: '작품의도',
+        lines: [
+          '평범한 일상도 시선을 조금 옮겨 오래 머물면 전혀 다른 풍경을 드러낸다.',
+          '이 작품은 유리컵에 매달린 물방울에서 출발해 블라인드 틈의 빛을 떠도는 먼지, 보도블록 틈의 이끼, 웅덩이에 비친 하늘로 이어진다.',
+          '카메라가 다가서고, 옆으로 미끄러지며, 발밑까지 낮아지는 여정 속에서 관객 역시 무심코 지나쳤던 일상의 결을 다시 마주하길 바란다.',
+        ],
+      } },   // 검은 커튼 · 격자 천장 · 작품 양옆 스포트 · 바닥 문양(잔물결/블라인드 빛) · 방 안 배경음
   },
 
   // ---- 소리 -------------------------------------------------------------
