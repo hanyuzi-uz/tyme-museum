@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CONFIG } from './config.js?v=20261223k';
+import { CONFIG } from './config.js?v=20261223n';
 
 
 const $ = id => document.getElementById(id);
@@ -276,9 +276,8 @@ for (const [zz, c] of [[-12 - T / 4, OUT], [-12 + T / 4, TEAL]]) {
 addCollider(10 - T / 2, 25 + T / 2, -12 - T / 2, -12 + T / 2);
 colorBox(9.9, BH / 2, -11.2, 0.2, BH, 2.0, OUT); colorBox(10.11, BH / 2, -11.15, 0.22, BH, 2.1, TEAL); addCollider(9.8, 10.2, -12.2, -10.2);
 colorBox(16, BH / 2, T / 4, 12, BH, T / 2, BLACK); addCollider(10 - T / 2, 22 + T / 2, -T / 2, T / 2);   // 벽 (장태원 방 쪽 반쪽은 통벽)
-const WIN = { x1: 11.2, x2: 20.8, y1: 0.6, y2: 7.8 };   // 한유지 방 오른쪽 벽의 창 (4:3 = 9.6 × 7.2m)
-colorBox((10 + WIN.x1) / 2, BH / 2, -T / 4, WIN.x1 - 10, BH, T / 2, TEAL); colorBox((WIN.x2 + 22) / 2, BH / 2, -T / 4, 22 - WIN.x2, BH, T / 2, TEAL);
-colorBox((WIN.x1 + WIN.x2) / 2, WIN.y1 / 2, -T / 4, WIN.x2 - WIN.x1, WIN.y1, T / 2, TEAL); colorBox((WIN.x1 + WIN.x2) / 2, (WIN.y2 + BH) / 2, -T / 4, WIN.x2 - WIN.x1, BH - WIN.y2, T / 2, TEAL);
+const WIN = { x1: 10 + T / 2, x2: 10 + T / 2 + 12, y1: 0, y2: BH };   // 한유지 방 영상: 바닥~천장, 마주 볼 때 벽 오른쪽 끝에 붙임 (4:3 = 12 × 9m)
+colorBox(16, BH / 2, -T / 4, 12, BH, T / 2, TEAL);
 wall(22, 0, 25, 0, BH, 0, TEAL, OUT);     wall(10, 10, 22, 10, ROOM_H, 0, BLACK, OUT);
 // 홀 북쪽
 wall(-10, -10, 10, -10, HUB_H, 0, OUT, HUB);
@@ -744,28 +743,28 @@ for (const [k, r] of Object.entries(RB)) {
   }
 }
 
-// 권은영 방: 옆 벽에 흰 글씨로 작품 기획 의도
-{
-  const st = CONFIG.rooms.A.statement, rm = RB.A, W = 7.4, H = 4.0;
-  const tex = cardTexture(W, H, [{ text: st.work, size: 62, color: '#ffffff', weight: 700, gap: 14 }, { text: st.title, size: 40, color: '#ffffff', gap: 40 }, ...st.lines.map(t => ({ text: t, size: 34, color: '#ffffff', gap: 30, balance: true }))], { bg: 'rgba(0,0,0,0)', ppm: 220, align: 'left', pad: 0, padX: 20, vcenter: true });
-  const m = basicPlane(W, H, tex, { transparent: true, depthWrite: false }); m.position.set((rm.x1 + rm.x2) / 2, 2.55, rm.z1 + T / 2 + 0.015); world.add(m);
+// 권은영·한유지·장태원 방 설명문: 《제목》, 연도 / 매체·길이 / 본문 (흰 글씨, 위에 띠 조명, 클릭하면 크게)
+function statementPanel(st, W, fs, x, cy, z, yaw, top = 10, gap = 76) {   // top: 띠 조명과 제목 사이, gap: 매체 줄과 본문 사이
+  const PPM = 220, c = document.createElement('canvas'); c.width = Math.round(W * PPM);
+  let g = c.getContext('2d'); g.font = `400 ${fs}px ${FONT}`;
+  const paras = st.paragraphs.map(p => wordLines(g, p, c.width - 40));
+  const textH = top + 82 + gap + paras.reduce((a, l) => a + l.length * fs * 1.4 + fs * 0.8, 0);
+  c.height = Math.ceil(textH + 10); g = c.getContext('2d'); g.textBaseline = 'top'; g.fillStyle = '#ffffff';
+  let y = top;
+  g.font = `700 60px ${FONT}`; g.fillText(st.title, 20, y); y += 82;
+  g.font = `400 30px ${FONT}`; g.fillText(st.sub, 20, y); y += gap;
+  g.font = `400 ${fs}px ${FONT}`;
+  for (const lines of paras) { for (const ln of lines) { g.fillText(ln, 20, y); y += fs * 1.4; } y += fs * 0.8; }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = MAXANISO;
+  const H = c.height / PPM, grp = new THREE.Group(); grp.position.set(x, cy, z); grp.rotation.y = yaw; world.add(grp);
+  const m = basicPlane(W, H, tex, { transparent: true, depthWrite: false, side: THREE.FrontSide }); grp.add(m);
+  registerPick(m, 'work', { img: '', title: st.title, text: [st.sub, ...st.paragraphs].join('\n\n') });
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(W, 0.09, 0.14), std(0x14151a, 0.5)); bar.position.set(0, H / 2 + 0.22, 0.05); grp.add(bar);
+  const lit = new THREE.Mesh(new THREE.BoxGeometry(W - 0.2, 0.02, 0.05), new THREE.MeshBasicMaterial({ color: 0xfff6e6, toneMapped: false })); lit.position.set(0, H / 2 + 0.17, 0.08); grp.add(lit);
 }
-
-// 장태원 방: 왼쪽(북쪽) 커튼 앞에 흰 글씨로 작품의도
-{
-  const st = CONFIG.rooms.D.statement, rm = RB.D, W = 5.8, H = 3.4;
-  const tex = cardTexture(W, H, [{ text: st.title, size: 62, color: '#ffffff', weight: 700, gap: 44 }, ...st.lines.map(t => ({ text: t, size: 40, color: '#ffffff', gap: 30, balance: true }))], { bg: 'rgba(0,0,0,0)', ppm: 220, align: 'left', pad: 0, padX: 20, vcenter: true });
-  const m = basicPlane(W, H, tex, { transparent: true, depthWrite: false }); m.position.set((rm.x1 + rm.x2) / 2 - 1.2, 2.5, rm.z1 + T / 2 + 0.27); world.add(m);   // 커튼 주름보다 앞
-}
-
-// 한유지 방: 나무 왼쪽 벽에 흰 글씨로 작품 설명
-{
-  const st = CONFIG.rooms.B.statement, rm = RB.B, W = 5.8, H = 5.9;
-  const paras = [{ text: st.title, size: 60, color: '#ffffff', weight: 700, gap: 40 },
-    ...st.paragraphs.flatMap(ls => ls.map((t, i) => ({ text: t, size: 41, color: '#ffffff', gap: i === ls.length - 1 ? 38 : 0 })))];
-  const tex = cardTexture(W, H, paras, { bg: 'rgba(0,0,0,0)', ppm: 220, align: 'left', pad: 0, padX: 4, vcenter: true });
-  const m = basicPlane(W, H, tex, { transparent: true, depthWrite: false }); m.position.set(rm.x2 - T / 2 - 0.02, 3.5, -8.45); m.rotation.y = -Math.PI / 2; world.add(m);
-}
+{ const rm = RB.A; statementPanel(CONFIG.rooms.A.statement, 7.0, 34, (rm.x1 + rm.x2) / 2, 2.5, rm.z1 + T / 2 + 0.02, 0, 70, 140); }      // 권은영: 옆 벽
+statementPanel(CONFIG.rooms.B.statement, 5.4, 38, RB.B.x2 - T / 2 - 0.03, 3.5, -9.0, -Math.PI / 2, 70, 140);                         // 한유지: 나무 왼쪽 벽
+{ const rm = RB.D; statementPanel(CONFIG.rooms.D.statement, 5.8, 36, (rm.x1 + rm.x2) / 2 - 1.2, 2.5, rm.z1 + T / 2 + 0.27, 0); }   // 장태원: 왼쪽 커튼 앞
 
 // 한유지 방: 천장에 매달린 종이질감 회색 구름 (조금만)
 {
@@ -886,15 +885,12 @@ for (const [k, r] of Object.entries(RB)) {
     const rb = RB.B, ww = WIN.x2 - WIN.x1, wh = WIN.y2 - WIN.y1, cx = (WIN.x1 + WIN.x2) / 2, cy = (WIN.y1 + WIN.y2) / 2;
     const v = document.createElement('video'); v.loop = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
     const vt = new THREE.VideoTexture(v); vt.colorSpace = THREE.SRGBColorSpace; vt.minFilter = THREE.LinearFilter; vt.generateMipmaps = false;
-    const scr = basicPlane(ww, wh, vt, { side: THREE.FrontSide }); scr.rotation.y = Math.PI; scr.position.set(cx, cy, -0.012); world.add(scr);   // 벽 안쪽(파낸 자리) 맨 뒤에 붙임
-    const fm = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.8 }), FW = 0.16;   // 얇은 검은 창틀
-    const fb = (px, py, sx, sy) => { const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, 0.1), fm); b.position.set(px, py, -0.2); world.add(b); };
-    fb(cx, WIN.y1 - FW / 2, ww + FW * 2, FW); fb(cx, WIN.y2 + FW / 2, ww + FW * 2, FW); fb(WIN.x1 - FW / 2, cy, FW, wh); fb(WIN.x2 + FW / 2, cy, FW, wh);
+    const scr = basicPlane(ww, wh, vt, { side: THREE.FrontSide }); scr.rotation.y = Math.PI; scr.position.set(cx, cy, -T / 2 - 0.012); world.add(scr);   // 벽면에 바로 붙임
     const START = 0;   // 미리보기·재생 모두 영상 0초 장면부터
     v.loop = false; v.addEventListener('ended', () => { v.currentTime = START; if (roomBVideo) roomBVideo.shown = false; });   // 반복 없음: 대표 장면 + ▶ 로 돌아감
     v.addEventListener('loadedmetadata', () => { if (v.paused) v.currentTime = START; });
     // 클릭해서 재생: 멈춰 있을 때 창 위에 ▶ 아이콘
-    const ui = new THREE.Group(); ui.position.set(cx, cy, -0.03); ui.rotation.y = Math.PI; world.add(ui);
+    const ui = new THREE.Group(); ui.position.set(cx, cy, -T / 2 - 0.03); ui.rotation.y = Math.PI; world.add(ui);
     const ic = document.createElement('canvas'); ic.width = ic.height = 256; const g = ic.getContext('2d');
     g.fillStyle = 'rgba(12,12,14,.68)'; g.beginPath(); g.arc(128, 128, 112, 0, 6.3); g.fill();
     g.strokeStyle = 'rgba(255,255,255,.92)'; g.lineWidth = 8; g.beginPath(); g.arc(128, 128, 112, 0, 6.3); g.stroke();
@@ -904,13 +900,13 @@ for (const [k, r] of Object.entries(RB)) {
     scr.userData.kind = 'video'; scr.userData.video = v; pickables.push(scr);
     const VB = { v, room: rb, restart: true, start: START, ui }; roomBVideo = VB; videos.push(VB);
     // 영상이 실제로 움직이기 전까지는 대표 장면을 보여줌 (흰 종이 화면·로딩 중 빈 화면 방지)
-    const poster = basicPlane(ww, wh, null, { color: 0x222222, side: THREE.FrontSide }); poster.rotation.y = Math.PI; poster.position.set(cx, cy, -0.02); world.add(poster);
+    const poster = basicPlane(ww, wh, null, { color: 0x222222, side: THREE.FrontSide }); poster.rotation.y = Math.PI; poster.position.set(cx, cy, -T / 2 - 0.02); world.add(poster);
     loadTex('./assets/rooms/B/poster.jpg?v=2', t => { if (t) { poster.material.map = t; poster.material.color.set(0xffffff); poster.material.needsUpdate = true; } });
     const lc = document.createElement('canvas'); lc.width = 512; lc.height = 96; const lg = lc.getContext('2d');
     const lt = new THREE.CanvasTexture(lc); lt.colorSpace = THREE.SRGBColorSpace;
     let shownText = '';
     const say = t => { if (t === shownText) return; shownText = t; lg.clearRect(0, 0, 512, 96); lg.fillStyle = 'rgba(12,12,14,.75)'; lg.fillRect(0, 0, 512, 96); lg.fillStyle = '#fff'; lg.font = `700 40px ${FONT}`; lg.textAlign = 'center'; lg.textBaseline = 'middle'; lg.fillText(t, 256, 50); lt.needsUpdate = true; };
-    const loading = basicPlane(2.4, 0.45, lt, { transparent: true, depthWrite: false }); loading.rotation.y = Math.PI; loading.position.set(cx, cy - 1.3, -0.04); world.add(loading);
+    const loading = basicPlane(2.4, 0.45, lt, { transparent: true, depthWrite: false }); loading.rotation.y = Math.PI; loading.position.set(cx, cy - 1.3, -T / 2 - 0.04); world.add(loading);
     const play = () => { v.volume = soundOn ? Math.min(1, SET.vol / 50) : 0; v.play().catch(e => { VB.fail = e.name; }); };
     // 접속하자마자 영상 파일을 통째로 받아 두고 메모리에서 재생 (재생 중 끊김·멈춤 방지)
     const ready = src => { v.src = src; v.load(); VB.ready = true; if (VB.want) { VB.want = false; play(); } const d = videos.find(x => x.room === RB.D); if (d) d.v.preload = 'auto'; };
@@ -1277,9 +1273,9 @@ for (const [k, r] of Object.entries(RB)) {
   const draw = (g, w) => {
     const colW = w / 2 - 70; g.textBaseline = 'top'; g.textAlign = 'left';
     [[S.ko, 30, 28], [S.en, w / 2 + 40, 26]].forEach(([col, x, fs]) => {
-      let y = 20;
+      let y = 80;
       g.fillStyle = '#ffffff'; g.font = `700 60px ${FONT}`; g.fillText(S.title, x, y); y += 82;
-      g.font = `400 30px ${FONT}`; g.fillText(col.sub, x, y); y += 68;
+      g.font = `400 30px ${FONT}`; g.fillText(col.sub, x, y); y += 130;
       g.font = `400 ${fs}px ${FONT}`; g.fillStyle = '#e8e6e1';
       for (const p of col.paragraphs) { for (const ln of wordLines(g, p, colW)) { g.fillText(ln, x, y); y += fs * 1.4; } y += fs * 0.8; }
     });
