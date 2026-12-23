@@ -68,7 +68,16 @@ export const CONFIG = {
           '불완전함은 잘못된 것이 아니며, 그로 인한 불안 역시 당신만이 느끼는 감정이 아니다. 우리는 완벽해졌을 때가 아니라, 불완전한 자신을 받아들일 때 비로소 편안해질 수 있다.',
         ],
       } },
-    B: { label: 'ROOM B', title: '공명', custom: true, artist: '한유지', ratio: [4, 3],  accent: 0x3fb8b0, light: 0x4fd1c5, lightI: 110, works: [{ src: 'assets/rooms/B/final-v2.mp4', title: '공명' }] },
+    B: { label: 'ROOM B', title: '공명', custom: true, artist: '한유지', ratio: [4, 3],  accent: 0x3fb8b0, light: 0x4fd1c5, lightI: 110, works: [{ src: 'assets/rooms/B/final-v2.mp4', title: '공명' }],
+      // 나무 왼쪽 벽에 흰 글씨로 적히는 작품 설명 (문단별 줄 목록)
+      statement: {
+        title: '〈공명〉 한유지',
+        paragraphs: [
+          ["종이를 오려 붙인 그림책 속에서 한 사람이", "투명한 유리병에 소리를 담는다.", "〈공명〉은 자연과 동물을 떠올릴 때 함께 생각나는", "동심에서 출발해, 동화책을 펼쳐 보듯 구성한 작품이다.", "투명한 유리병은 동심을 지닌 우리의 투명한 마음을 뜻한다.", "새소리와 빗소리, 바람 소리가 그 마음에 담기면", "빈 종이에 색이 번지고, 마을과 숲과 동물들이 깨어난다.", "세상을 더 크게 바라보길 바라는 마음에,", "하늘과 땅을 넉넉히 담는 4:3 비율로 제작했다."],
+          ["그러나 커다란 소음이 다가오는 순간 화면은 흑백으로 변한다.", "이는 사랑과 존중이 사라진 세상을 보여 준다.", "고요 속에 물방울 하나가 떨어지면 색은 다시 천천히 번지고,", "자연과 동물, 사람이 함께 어우러진다."],
+          ["'공명'은 자연과 인간, 사랑과 존중의 가치가 어우러진", "환경에서 하나의 울림이 다른 울림을 깨운다는 뜻이다.", "전시실의 배경음은 작가 한유지가 직접 채집한 소리이다.", "관람객은 자연의 소리에 집중하며", "잊고 있던 동심을 떠올리고, 곁에 있는 존재를", "다시 바라보기를 바란다."],
+        ],
+      } },
     C: { label: 'ROOM C', title: 'feel my rhythm', artist: '박민호', ratio: [16, 9], accent: 0x3d63ff, light: 0x5a7bff, lightI: 22,  works: [] },
     D: { label: 'ROOM D', title: '시선의 틈', custom: true, artist: '장태원', ratio: [16, 9], accent: 0xb4b6be, light: 0xdfe6ee, lightI: 14, music: 'assets/rooms/D/music.mp3', works: [{ src: 'assets/rooms/D/media-art.mp4', title: '미디어아트' }] },   // 검은 커튼 · 격자 천장 · 작품 양옆 스포트 · 바닥 문양(잔물결/블라인드 빛) · 방 안 배경음
   },

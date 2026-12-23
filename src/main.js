@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CONFIG } from './config.js?v=20261223a';
+import { CONFIG } from './config.js?v=20261223c';
 
 
 const $ = id => document.getElementById(id);
@@ -601,7 +601,8 @@ function exitAerial() {
   let dy = from.ry - ry0; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
   tween(0.8, q => { const e = q * q * (3 - 2 * q); camera.position.lerpVectors(a0, from.p, e); camera.rotation.set(rx0 + (from.rx - rx0) * e, ry0 + dy * e, 0); }, () => { aerial = null; });
 }
-// 한유지 방 한가운데: 검은색·검회색 종이를 오려 겹쳐 붙인 2D 나무 (종이 질감, 3겹)
+const TREE_B = { x: 23.8, z: -2.1 };   // 나무 위치 (물웅덩이·새가 앉는 자리도 따라감)
+// 한유지 방 안쪽 오른편: 검은색·검회색 종이를 오려 겹쳐 붙인 2D 나무 (종이 질감, 3겹)
 {
   const rb = RB.B, cx = (rb.x1 + rb.x2) / 2, cz = (rb.z1 + rb.z2) / 2;
   let seed = 7; const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -640,9 +641,9 @@ function exitAerial() {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(W, W), new THREE.MeshStandardMaterial({ map: t, bumpMap: bump, bumpScale: 2.2, alphaTest: 0.5, roughness: 1, metalness: 0, emissive: em, emissiveMap: t, emissiveIntensity: 0.9, side: THREE.DoubleSide }));
     m.position.set(0, W / 2, dz); group.add(m);
   });
-  group.rotation.y = -Math.PI / 2; group.position.set(cx + 3.6, 0, cz + 0.6); world.add(group);
+  group.rotation.y = -Math.PI / 2; group.position.set(TREE_B.x, 0, TREE_B.z); world.add(group);
   addCollider(group.position.x - 0.5, group.position.x + 0.5, group.position.z + 0.15 - 0.5, group.position.z + 0.15 + 0.5);
-  spot(cx - 3.5, rb.h - 0.6, cz + 0.6, cx + 1, 3.2, cz + 0.6, 0xc2d4ff, 300, Math.PI / 4, 0.8);      // 나무를 비추는 빛 (종이 결이 보이게)
+  spot(TREE_B.x - 7.1, rb.h - 0.6, TREE_B.z, TREE_B.x - 2.6, 3.2, TREE_B.z, 0xc2d4ff, 300, Math.PI / 4, 0.8);      // 나무를 비추는 빛 (종이 결이 보이게)
 }
 
 // 방 왼쪽(북쪽 벽 쪽): 종이로 오린 강아지와 고양이 (그림 그대로 잘라낸 얇은 종이 + 겹쳐 붙인 두께 + 그림자)
@@ -732,6 +733,15 @@ for (const [k, r] of Object.entries(RB)) {
   const st = CONFIG.rooms.A.statement, rm = RB.A, W = 7.4, H = 4.0;
   const tex = cardTexture(W, H, [{ text: st.title, size: 62, color: '#ffffff', weight: 700, gap: 44 }, ...st.lines.map(t => ({ text: t, size: 34, color: '#ffffff', gap: 30, balance: true }))], { bg: 'rgba(0,0,0,0)', ppm: 220, align: 'left', pad: 0, padX: 20, vcenter: true });
   const m = basicPlane(W, H, tex, { transparent: true, depthWrite: false }); m.position.set((rm.x1 + rm.x2) / 2, 2.55, rm.z1 + T / 2 + 0.015); world.add(m);
+}
+
+// 한유지 방: 나무 왼쪽 벽에 흰 글씨로 작품 설명
+{
+  const st = CONFIG.rooms.B.statement, rm = RB.B, W = 5.1, H = 5.9;
+  const paras = [{ text: st.title, size: 60, color: '#ffffff', weight: 700, gap: 40 },
+    ...st.paragraphs.flatMap(ls => ls.map((t, i) => ({ text: t, size: 41, color: '#ffffff', gap: i === ls.length - 1 ? 38 : 0 })))];
+  const tex = cardTexture(W, H, paras, { bg: 'rgba(0,0,0,0)', ppm: 220, align: 'left', pad: 0, padX: 4, vcenter: true });
+  const m = basicPlane(W, H, tex, { transparent: true, depthWrite: false }); m.position.set(rm.x2 - T / 2 - 0.02, 3.5, -8.8); m.rotation.y = -Math.PI / 2; world.add(m);
 }
 
 // 한유지 방: 천장에 매달린 종이질감 회색 구름 (조금만)
@@ -1022,12 +1032,35 @@ for (const [k, r] of Object.entries(RB)) {
   const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(rp, 3));
   const rain = new THREE.Points(rg, new THREE.PointsMaterial({ map: dropTex, size: 0.2, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, alphaTest: 0.05, fog: false }));
   rain.frustumCulled = false; rain.visible = false; world.add(rain);
-  // 바닥 물웅덩이 + 물결
-  const pud = [[22.1, -8.7, 0.9], [22.9, -5.3, 1.1], [22.0, -2.9, 0.7], [15.2, -9.5, 0.95], [18.9, -10.5, 0.8], [12.2, -9.2, 0.6]].map(([px, pz, r], i) => {
-    const pm = new THREE.Mesh(new THREE.CircleGeometry(r, 32), new THREE.MeshBasicMaterial({ color: 0x8db6dc, transparent: true, opacity: 0, depthWrite: false, fog: false }));
-    pm.rotation.x = -Math.PI / 2; pm.position.set(px, 0.025, pz); pm.scale.set(1, 0.62, 1); world.add(pm);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 40), new THREE.MeshBasicMaterial({ color: 0xe9f3fb, transparent: true, opacity: 0, depthWrite: false, fog: false }));
-    ring.rotation.x = -Math.PI / 2; ring.position.set(px, 0.03, pz); world.add(ring); return { pm, ring, r, ph: i * 0.37 };
+  // 나무 밑 물웅덩이 하나: 불규칙한 가장자리 + 어두운 수면 + 비친 빛 + 잔물결
+  const PW = 3.3, PL = 5.2, px0 = TREE_B.x - 0.7, pz0 = TREE_B.z - 0.5;
+  const puddleTex = (() => {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 800; const g = c.getContext('2d');
+    const shape = k => {   // 크고 작은 굴곡을 섞은 물가 선
+      g.beginPath();
+      for (let i = 0; i <= 180; i++) {
+        const a = i / 180 * Math.PI * 2, n = 1 + 0.13 * Math.sin(a * 2 + 0.7) + 0.09 * Math.sin(a * 3 + 2.1) + 0.05 * Math.sin(a * 7 + 1.3) + 0.025 * Math.sin(a * 13);
+        const x = 256 + Math.cos(a) * 190 * n * k, y = 400 + Math.sin(a) * 300 * n * k;
+        if (i) g.lineTo(x, y); else g.moveTo(x, y);
+      }
+      g.closePath();
+    };
+    g.filter = 'blur(14px)'; shape(1.04); g.fillStyle = 'rgba(5,14,22,.55)'; g.fill();   // 젖은 바닥 번짐
+    g.filter = 'blur(2px)'; shape(0.95);
+    const water = g.createLinearGradient(0, 100, 512, 700); water.addColorStop(0, '#3f6a85'); water.addColorStop(0.5, '#1d3a52'); water.addColorStop(1, '#2c536c');
+    g.fillStyle = water; g.fill();
+    g.save(); shape(0.95); g.clip();
+    g.filter = 'blur(16px)';   // 수면에 비친 하늘빛
+    for (const [x, y, rx, ry, al] of [[180, 270, 120, 34, 0.55], [330, 470, 90, 22, 0.35], [210, 590, 70, 16, 0.3]]) { g.fillStyle = `rgba(190,220,240,${al})`; g.beginPath(); g.ellipse(x, y, rx, ry, -0.5, 0, 6.3); g.fill(); }
+    g.restore();
+    g.filter = 'blur(2px)'; shape(0.945); g.strokeStyle = 'rgba(200,228,245,.45)'; g.lineWidth = 4; g.stroke();   // 물가에 맺힌 빛
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAXANISO; return t;
+  })();
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(PW, PL), new THREE.MeshBasicMaterial({ map: puddleTex, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+  water.rotation.x = -Math.PI / 2; water.position.set(px0, 0.025, pz0); world.add(water);
+  const ripples = [[-0.4, -1.1], [0.35, 0.2], [-0.25, 1.2], [0.2, -0.3]].map(([dx, dz], i) => {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.95, 1, 48), new THREE.MeshBasicMaterial({ color: 0xe9f3fb, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(px0 + dx, 0.03, pz0 + dz); world.add(ring); return { ring, ph: i * 0.27 };
   });
   let wRain = 0, wCloud = 0, wPud = 0;
   animCbs.push((dt, tt) => {
@@ -1046,9 +1079,9 @@ for (const [k, r] of Object.entries(RB)) {
     }
     rain.visible = wRain > 0.01; rain.material.opacity = Math.min(1, wRain * 1.1);
     if (rain.visible) { for (let i = 0; i < NR; i++) { rp[i * 3 + 1] -= rv[i] * dt; if (rp[i * 3 + 1] < 0) rst(i, true); } rg.attributes.position.needsUpdate = true; }
-    for (const p of pud) {
-      p.pm.material.opacity = 0.85 * wPud; p.pm.visible = wPud > 0.01;
-      const a = wRain > 0.05 ? ((tt * 0.9 + p.ph) % 1) : 1; p.ring.visible = wRain > 0.05; p.ring.scale.set(p.r * (0.2 + a * 0.8), p.r * (0.2 + a * 0.8) * 0.62, 1); p.ring.material.opacity = 0.7 * wRain * (1 - a);
+    water.material.opacity = 0.92 * wPud; water.visible = wPud > 0.01;
+    for (const p of ripples) {
+      const a = (tt * 0.9 + p.ph) % 1; p.ring.visible = wRain > 0.05; p.ring.scale.setScalar(0.06 + a * 0.5); p.ring.material.opacity = 0.55 * wRain * (1 - a);
     }
   });
   // 종이 새: 나뭇가지에 앉아 있다가 하늘로 날아올라 천장 창 위를 돌고, 비가 오면 나무로 돌아와 앉음
@@ -1069,7 +1102,7 @@ for (const [k, r] of Object.entries(RB)) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   };
   const pm_ = t => new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.5, roughness: 1, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.55, side: THREE.DoubleSide });
-  const PERCH = [[-8.2, 6.3], [-6.8, 7.7], [-4.3, 7.3], [-3.0, 5.9], [-5.7, 5.3], [-7.6, 4.8]].map(([pz, py]) => new THREE.Vector3(20.9, py, pz));
+  const PERCH = [[-8.2, 6.3], [-6.8, 7.7], [-4.3, 7.3], [-3.0, 5.9], [-5.7, 5.3], [-7.6, 4.8]].map(([pz, py]) => new THREE.Vector3(TREE_B.x - 0.2, py, TREE_B.z + pz + 5.4));
   const occ = new Set();
   const birds = [['#4f8fc7', '#cfe3f4', '#2d6aa3'], ['#d9573f', '#f3c9b8', '#a63a28'], ['#e9b13c', '#fbe6b0', '#b9831a']].map(([bc, bl, dk], i) => {
     const root = new THREE.Group(), flip = new THREE.Group(); root.add(flip);
