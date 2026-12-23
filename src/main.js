@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CONFIG } from './config.js?v=20261223c';
+import { CONFIG } from './config.js?v=20261223e';
 
 
 const $ = id => document.getElementById(id);
@@ -739,7 +739,7 @@ for (const [k, r] of Object.entries(RB)) {
 {
   const st = CONFIG.rooms.B.statement, rm = RB.B, W = 5.1, H = 5.9;
   const paras = [{ text: st.title, size: 60, color: '#ffffff', weight: 700, gap: 40 },
-    ...st.paragraphs.flatMap(ls => ls.map((t, i) => ({ text: t, size: 41, color: '#ffffff', gap: i === ls.length - 1 ? 38 : 0 })))];
+    ...st.paragraphs.flatMap(ls => ls.map((t, i) => ({ text: t, size: 41, color: '#ffffff', balance: true, gap: i === ls.length - 1 ? 38 : 0 })))];
   const tex = cardTexture(W, H, paras, { bg: 'rgba(0,0,0,0)', ppm: 220, align: 'left', pad: 0, padX: 4, vcenter: true });
   const m = basicPlane(W, H, tex, { transparent: true, depthWrite: false }); m.position.set(rm.x2 - T / 2 - 0.02, 3.5, -8.8); m.rotation.y = -Math.PI / 2; world.add(m);
 }
