@@ -235,7 +235,7 @@ function floor(x, z, w, d, kind = 'marble') {
   } else if (kind === 'dark') {           // 장태원 방: 어둡고 은은히 반사되는 콘크리트
     const bt = CONC_MAP.bump.clone(); bt.needsUpdate = true; bt.repeat.set(w / CONC_TILE, d / CONC_TILE);
     mat = new THREE.MeshStandardMaterial({ color: 0x25262b, bumpMap: bt, bumpScale: 0.8, roughness: 0.3, metalness: 0.18 });
-  } else mat = std(0x1d1914, 0.95);
+  } else mat = std(0x191a1d, 0.95);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
   m.rotation.x = -Math.PI / 2; m.position.set(x, 0, z); world.add(m); m.userData.kind = 'floor'; floorMeshes.push(m);
 }
@@ -245,7 +245,7 @@ function ceiling(x, z, w, d, y) {
 }
 
 // ---------------------------------------------------------------- 색
-const OUT = 0x17181c, HUB = 0x26272c, CAVE = 0x2c261f, BLACK = 0x15161a, TEAL = { lo: 0x1f5f5c, up: 0x0d2a46, split: 3.2, blend: 2.2 };   // B방: 아래 청록 → 위 짙은 남색
+const OUT = 0x17181c, HUB = 0x26272c, CAVE = 0x26282b, BLACK = 0x15161a, TEAL = { lo: 0x1f5f5c, up: 0x0d2a46, split: 3.2, blend: 2.2 };   // B방: 아래 청록 → 위 짙은 남색
 // A방: 마크 로스코풍. 위는 붉은 기가 도는 검정, 아래는 로스코 중간 붉은 갈색을 회색 쪽으로 밝힌 색. 경계는 넓게 번짐
 const RED = { lo: 0x602a2c, up: 0x100607, split: 2.5, blend: 1.5 };
 
@@ -432,8 +432,8 @@ for (const [k, r] of Object.entries(RB)) {
   }
 }
 // 동굴: 어둡고 따뜻하게
-point(0, 3.6, 13, 0xd8b784, 12, 9);
-for (let z = 20; z < TUN_END - 2; z += 8) point(0, 3.7, z, 0xc9a56a, 10, 10);
+point(0, 3.6, 13, 0xc2c5cc, 12, 9);
+for (let z = 20; z < TUN_END - 2; z += 8) point(0, 3.7, z, 0xb4b8c0, 10, 10);
 
 // ---------------------------------------------------------------- 홀: 다이아몬드 받침대 + 가운데 검은 기둥 벽 4장
 // 받침대(정사각형)를 45° 돌려 각 면이 전시실 A·B·C·D 쪽을 바라보게 함.
@@ -1333,7 +1333,7 @@ function haze(count, x0, x1, y0, y1, z0, z1, size, opacity, color) {
   p.userData.box = [x0, x1, y0, y1, z0, z1]; scene.add(p); return p;
 }
 const dusts = [
-  haze(60, -2.3, 2.3, 0.3, 3.6, 16.5, TUN_END - 0.5, 3.2, 0.10, 0xd2bf9f),
+  haze(60, -2.3, 2.3, 0.3, 3.6, 16.5, TUN_END - 0.5, 3.2, 0.10, 0xbabdc4),
   haze(40, -8, 8, 0.5, 6, -8, 8, 5.0, 0.06, 0xc8d0e0),
 ];
 
