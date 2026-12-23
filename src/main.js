@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CONFIG } from './config.js?v=20261222v';
+import { CONFIG } from './config.js?v=20261223a';
 
 
 const $ = id => document.getElementById(id);
@@ -247,7 +247,7 @@ function ceiling(x, z, w, d, y) {
 // ---------------------------------------------------------------- 색
 const OUT = 0x17181c, HUB = 0x26272c, CAVE = 0x2c261f, BLACK = 0x15161a, TEAL = { lo: 0x1f5f5c, up: 0x0d2a46, split: 3.2, blend: 2.2 };   // B방: 아래 청록 → 위 짙은 남색
 // A방: 마크 로스코풍. 위는 붉은 기가 도는 검정, 아래는 로스코 중간 붉은 갈색을 회색 쪽으로 밝힌 색. 경계는 넓게 번짐
-const RED = { lo: 0x94605a, up: 0x1a0a0a, split: 2.5, blend: 1.5 };
+const RED = { lo: 0x602a2c, up: 0x100607, split: 2.5, blend: 1.5 };
 
 // ---------------------------------------------------------------- 전시실 4개 + 중앙 홀 벽
 const RB = {
@@ -380,20 +380,46 @@ const FACES = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
 // 전시실 입구 위: 테마 색이 홀로 새어 나옴
 point(-8.8, 3.4, -5, CONFIG.rooms.A.light, 40, 4.6);   // 문 앞 빛: 도달 거리를 줄여 옆방(박민호)으로 새지 않게
 point(8.8, 3.4, -5, CONFIG.rooms.B.light, 40, 4.6);   // (한유지 문빛이 장태원 방으로 새지 않게)
+const animCbs = [];   // 매 프레임 호출되는 연출 함수들
 const flickerA = [];   // 권은영 방(A) 조명: 불안하게 깜빡이고 흔들림
 // 전시실 안: 약한 테마색 + 작품마다 좁은 스포트(빛이 작품 쪽으로 모임)
 for (const [k, r] of Object.entries(RB)) {
   const rc = CONFIG.rooms[k], east = r.far === 'E', cz = (r.z1 + r.z2) / 2, n = Math.max(1, rc.works.length);
-  { const rp = point((r.x1 + r.x2) / 2, (r.h || ROOM_H) - 0.9, cz, k === 'B' ? 0x6f8fd6 : rc.light, rc.lightI * 0.6, (r.z2 - r.z1) / 2 + 0.3); if (k === 'A') flickerA.push({ l: rp, I: rp.intensity, home: rp.position.clone(), sway: 0.3 }); }
+  { const rp = point((r.x1 + r.x2) / 2, (r.h || ROOM_H) - 0.9, cz, k === 'B' ? 0x6f8fd6 : rc.light, rc.lightI * (k === 'A' ? 0.3 : 0.6), (r.z2 - r.z1) / 2 + 0.3); if (k === 'A') flickerA.push({ l: rp, I: rp.intensity, home: rp.position.clone(), sway: 0.3 }); }
   const wx = east ? r.x2 - T / 2 : r.x1 + T / 2;
   if (k === 'D') continue;   // 장태원 방은 전용 조명(작품 양옆 스포트)을 따로 설치
-  if (k === 'A') {   // 권은영 방: 작품 바로 위 천장의 조명 두 개가 작품만 비춤
-    const lx = wx + (east ? -1.7 : 1.7), can = new THREE.MeshStandardMaterial({ color: 0x08080a, roughness: 0.6 });
-    for (const dz of [-1.3, 1.3]) {
-      const l = spot(lx, ROOM_H - 0.3, cz + dz, wx, 2.2, cz + dz, 0xfff1de, 90, 0.5, 0.6, 7); flickerA.push({ l, I: l.intensity, home: l.position.clone(), sway: 0 });
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.26, 20), can); body.position.set(lx, ROOM_H - 0.15, cz + dz); body.rotation.z = east ? 0.5 : -0.5; world.add(body);
-      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.085, 20), new THREE.MeshBasicMaterial({ color: 0xfff4e0, side: THREE.DoubleSide, fog: false })); lens.rotation.x = Math.PI / 2; lens.position.set(lx + (east ? 0.07 : -0.07), ROOM_H - 0.29, cz + dz); world.add(lens);
+  if (k === 'A') {   // 권은영 방: 천장의 붉은 조명 3개(빛기둥) → 작품을 비추고, 작품 앞 바닥에 빛이 모임
+    const dir_ = east ? -1 : 1, lx = wx + dir_ * 1.5, hy = ROOM_H - 0.3, RED_L = 0xff1a1a;
+    const can = new THREE.MeshStandardMaterial({ color: 0x08080a, roughness: 0.6 });
+    // 빛기둥: 가장자리와 끝이 부드럽게 흐려지는 재질
+    const beamMat = () => new THREE.ShaderMaterial({
+      uniforms: { col: { value: new THREE.Color(RED_L) }, op: { value: 0.4 } }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+      vertexShader: 'varying vec2 vU; varying vec3 vN, vV; void main(){ vU = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = -p.xyz; gl_Position = projectionMatrix * p; }',
+      fragmentShader: 'uniform vec3 col; uniform float op; varying vec2 vU; varying vec3 vN, vV; void main(){ float e = pow(abs(dot(normalize(vN), normalize(vV))), 2.2); gl_FragColor = vec4(col, op * e * pow(vU.y, 1.3)); }',
+    });
+    const beams = [];
+    for (const dz of [-2.4, 0, 2.4]) {
+      const org = new THREE.Vector3(lx, hy, cz + dz), tgt = new THREE.Vector3(wx, 2.0, cz + dz * 0.55), d = tgt.clone().sub(org), L = d.length();
+      const l = spot(lx, hy, cz + dz, tgt.x, tgt.y, tgt.z, RED_L, 120, 0.34, 0.8, 8); flickerA.push({ l, I: l.intensity, home: l.position.clone(), sway: 0 });
+      const cg = new THREE.CylinderGeometry(0.07, 0.75, L, 48, 1, true); cg.translate(0, -L / 2, 0);
+      const beam = new THREE.Mesh(cg, beamMat());
+      beam.position.copy(org); beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), d.normalize()); world.add(beam); beams.push(beam);
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.26, 20), can); body.position.set(lx, ROOM_H - 0.15, cz + dz); world.add(body);
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.085, 20), new THREE.MeshBasicMaterial({ color: 0xff6a5a, side: THREE.DoubleSide, fog: false })); lens.rotation.x = Math.PI / 2; lens.position.set(lx, ROOM_H - 0.29, cz + dz); world.add(lens);
     }
+    // 작품 앞 바닥에 모이는 붉은 빛
+    const px = wx + dir_ * 1.7;
+    const pl = spot(wx + dir_ * 3.0, hy, cz, px, 0, cz, RED_L, 230, 0.36, 0.9, 9); flickerA.push({ l: pl, I: pl.intensity, home: pl.position.clone(), sway: 0 });
+    const pc = document.createElement('canvas'); pc.width = pc.height = 256; const pg = pc.getContext('2d'), rg = pg.createRadialGradient(128, 128, 0, 128, 128, 128);
+    rg.addColorStop(0, 'rgba(255,40,30,.85)'); rg.addColorStop(0.4, 'rgba(220,10,10,.35)'); rg.addColorStop(1, 'rgba(160,0,0,0)'); pg.fillStyle = rg; pg.fillRect(0, 0, 256, 256);
+    const pt = new THREE.CanvasTexture(pc); pt.colorSpace = THREE.SRGBColorSpace;
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 6.4), new THREE.MeshBasicMaterial({ map: pt, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    pool.rotation.x = -Math.PI / 2; pool.position.set(px, 0.016, cz); world.add(pool);
+    animCbs.push(() => {   // 조명이 깜빡이면 빛기둥도 함께, 영상 재생 중에는 화면이 잘 보이게 옅어짐
+      const playing = videos.some(x => x.room === r && !x.v.paused);
+      for (const b of beams) b.material.uniforms.op.value = (playing ? 0.13 : 0.4) * fl.m;
+      pool.material.opacity = 0.75 * fl.m;
+    });
     continue;
   }
   for (let i = 0; i < n; i++) {
@@ -651,7 +677,6 @@ sign('D', '#b4b6be', 9.78, 4.45, 5, -Math.PI / 2);
 
 // ---------------------------------------------------------------- 전시실 작품(영상/이미지)
 const videos = [];
-const animCbs = [];   // 매 프레임 호출되는 연출 함수들
 let roomBVideo = null;
 function playIcon(size) {
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
@@ -668,7 +693,7 @@ for (const [k, r] of Object.entries(RB)) {
   const yaw = east ? -Math.PI / 2 : Math.PI / 2;
   const cz = (r.z1 + r.z2) / 2;
   const n = Math.max(1, rc.works.length);
-  const w = (n === 1 ? 4.8 : 3.9) * (rc.ratio[0] / rc.ratio[1] > 1.5 ? 1 : 0.78);
+  const w = k === 'A' ? 6.0 : (n === 1 ? 4.8 : 3.9) * (rc.ratio[0] / rc.ratio[1] > 1.5 ? 1 : 0.78);
   const h = w * rc.ratio[1] / rc.ratio[0];
   for (let i = 0; i < n; i++) {
     const wk = rc.works[i];
@@ -677,6 +702,7 @@ for (const [k, r] of Object.entries(RB)) {
     const label = `${rc.title || '제목 미정'}${n > 1 ? ' ' + (i + 1) : ''} · ${rc.ratio[0]}:${rc.ratio[1]}\n작품 자리`;
     const ph = cardTexture(w, h, [{ text: label, size: Math.round(h * 36), color: '#9aa3b4', weight: 300 }], { bg: '#1b1f27', border: '#3b4252', ppm: 200, pad: h * 200 * 0.28 });
     const m = basicPlane(w, h, ph); m.position.set(wx, 0.95 + h / 2, zc); m.rotation.y = yaw; world.add(m);
+    if (k === 'A') { const bz = basicPlane(w + 0.16, h + 0.16, null, { color: 0x050505 }); bz.position.set(wx + (east ? 0.008 : -0.008), 0.95 + h / 2, zc); bz.rotation.y = yaw; world.add(bz); }
     if (wk && wk.src) {
       if (/\.(mp4|webm|mov)$/i.test(wk.src)) {
         const v = document.createElement('video'); v.src = wk.src; v.loop = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
@@ -684,6 +710,10 @@ for (const [k, r] of Object.entries(RB)) {
         m.material.map = vt; m.material.needsUpdate = true;
         if (k === 'A') {   // 권은영 방: 클릭해야 재생, 끝나면 멈춤
           v.loop = false;
+          loadTex('./assets/rooms/A/poster.jpg', t => {   // 영상 첫 장면이 검어서, 멈춰 있을 땐 대표 장면을 보여 줌
+            if (!t) return; const show = map => { m.material.map = map; m.material.needsUpdate = true; };
+            v.addEventListener('playing', () => show(vt)); v.addEventListener('ended', () => show(t)); if (v.paused) show(t);
+          });
           const ui = playIcon(1.0); ui.position.set(wx + (east ? -0.02 : 0.02), 0.95 + h / 2, zc); ui.rotation.y = yaw; world.add(ui);
           m.userData.kind = 'video'; m.userData.video = v; pickables.push(m); videos.push({ v, room: r, manual: true, ui });
         } else videos.push({ v, room: r });
@@ -692,6 +722,13 @@ for (const [k, r] of Object.entries(RB)) {
       }
     }
   }
+}
+
+// 권은영 방: 옆 벽에 흰 글씨로 작품 기획 의도
+{
+  const st = CONFIG.rooms.A.statement, rm = RB.A, W = 7.4, H = 4.0;
+  const tex = cardTexture(W, H, [{ text: st.title, size: 62, color: '#ffffff', weight: 700, gap: 44 }, ...st.lines.map(t => ({ text: t, size: 34, color: '#ffffff', gap: 30, balance: true }))], { bg: 'rgba(0,0,0,0)', ppm: 220, align: 'left', pad: 0, padX: 20, vcenter: true });
+  const m = basicPlane(W, H, tex, { transparent: true, depthWrite: false }); m.position.set((rm.x1 + rm.x2) / 2, 2.55, rm.z1 + T / 2 + 0.015); world.add(m);
 }
 
 // 한유지 방: 천장에 매달린 종이질감 회색 구름 (조금만)
