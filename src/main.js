@@ -1574,13 +1574,33 @@ function startGame() {
   started = true; mode = 'wall'; camera.position.set(0, EYE, START_Z); camera.rotation.set(0, 0, 0);
   $('overlay').style.display = 'none'; $('status').style.display = 'block'; $('map-btn').style.display = 'flex'; updateStatus();
 }
+// 일시정지(계속하기) 화면: 어떤 마우스 버튼·키를 눌러도 바로 이어서 관람
+const pauseShown = () => started && $('overlay').style.display === 'flex';
+function resume() {   // 클릭·키 입력 순간에 바로 마우스를 잠가야 브라우저가 허용함
+  if (mode === 'free') controls.lock(); else $('overlay').style.display = 'none';
+}
+let lockRetry = 0;
+document.addEventListener('pointerlockerror', () => {   // ESC 직후에는 브라우저가 잠깐 거절함 → 1.3초 뒤 한 번 더 시도
+  if (!pauseShown() || lockRetry) return;
+  $('ov-note').textContent = '잠시만 기다려 주세요…';
+  lockRetry = setTimeout(() => { lockRetry = 0; if (pauseShown()) controls.lock(); $('ov-note').textContent = RESUME_NOTE; }, 1300);
+});
+const RESUME_NOTE = '아무 곳이나 클릭하거나 아무 키나 누르면 계속합니다';
+$('overlay').addEventListener('click', e => { if (pauseShown() && !e.target.closest('#enter')) resume(); });
+addEventListener('contextmenu', e => { if (!pauseShown()) return; e.preventDefault(); e.stopImmediatePropagation(); resume(); }, true);
+addEventListener('auxclick', e => { if (pauseShown() && e.button === 1) { e.preventDefault(); resume(); } });
+addEventListener('keydown', e => {
+  if (!pauseShown() || e.repeat || e.key === 'Escape' || e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key)) return;
+  e.preventDefault(); e.stopImmediatePropagation(); resume();
+}, true);
 $('enter').addEventListener('click', () => {
   initAudio(); if (actx && actx.state === 'suspended') actx.resume();
+  if (pauseShown()) return resume();
   const b = $('enter'), ov = $('overlay'); if (b.classList.contains('tear')) return;
   b.classList.add('tear');                                   // 점선을 따라 티켓이 찢어지는 연출 후 입장
   setTimeout(() => {
     b.classList.remove('tear');
-    if (!started) ov.classList.add('help'); else if (mode === 'free') controls.lock(); else ov.style.display = 'none';   // 처음이면 조작 안내 화면으로
+    if (!started) ov.classList.add('help');   // 처음이면 조작 안내 화면으로
   }, 1550);
   setTimeout(() => swishSound(0.7, 900, 5200, 0.55), 180);   // 종이 찢는 소리
 });
@@ -1603,7 +1623,7 @@ controls.addEventListener('unlock', () => {
   if (mode !== 'free') return;
   if (modalOpen) closeModal();
   $('cross').style.display = 'none'; $('status').style.display = 'none'; $('hint').style.opacity = 0;
-  $('enter-t').textContent = '계속하기'; $('ov-note').textContent = 'ESC로 일시정지되었습니다';
+  $('enter-t').textContent = '계속하기'; $('ov-note').textContent = RESUME_NOTE;
   $('overlay').style.display = 'flex';
 });
 
