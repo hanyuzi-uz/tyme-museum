@@ -26,7 +26,7 @@ const controls = new PointerLockControls(camera, document.body);
 const LOOK_X = 1.0, LOOK_Y = 0.45;   // 마우스 감도 (좌우 / 상하)
 controls.pointerSpeed = 0;           // 기본 회전은 끄고 아래에서 상하·좌우 감도를 따로 적용
 document.addEventListener('mousemove', e => {
-  if (!controls.isLocked || Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return;   // 브라우저가 가끔 주는 튀는 값은 버림
+  if (!controls.isLocked || aerial?.board || Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return;   // 브라우저가 가끔 주는 튀는 값은 버림
   camera.rotation.y -= e.movementX * 0.002 * LOOK_X;
   camera.rotation.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, camera.rotation.x - e.movementY * 0.002 * LOOK_Y));
 });
@@ -631,6 +631,7 @@ function buildBoard() {
   }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = MAXANISO;
   const back = basicPlane(BW, BH_, tex); back.material.fog = false; back.material.toneMapped = false; back.position.set(0, BY, Z); world.add(back);
+  back.userData.kind = 'board'; pickables.push(back);   // 클릭하면 벽 전체를 한눈에
   for (const { name, p } of placed) {
     const src = boardItems[name]; if (!src) continue;
     const c = src.clone(true); c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); c.scale.setScalar(1);
@@ -656,10 +657,19 @@ function enterAerial(sh) {
   aerial = { from };
   tween(0.9, q => { const e = q * q * (3 - 2 * q); camera.position.lerpVectors(from.p, c, e); camera.rotation.set(from.rx + (-Math.PI / 2 - from.rx) * e, from.ry + dy * e, 0); });
 }
+// 뒤 벽 TYME 보드 조망: 가운데 받침대·검은 벽은 잠시 숨기고, 글자 전체가 화면에 들어오는 거리까지 물러남
+function enterBoard() {
+  if (aerial || busy()) return;
+  const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), d = Math.max(9.6 / (t * camera.aspect), 3.6 / t) + 0.4;   // 가로 19.2m·세로 7.2m가 다 보이게
+  const c = new THREE.Vector3(0, 5, -10 + T / 2 + d), from = { p: camera.position.clone(), rx: camera.rotation.x, ry: camera.rotation.y };
+  const dy = Math.atan2(Math.sin(-from.ry), Math.cos(-from.ry));
+  aerial = { from, board: true }; hubG.visible = false;
+  tween(0.9, q => { const e = q * q * (3 - 2 * q); camera.position.lerpVectors(from.p, c, e); camera.rotation.set(from.rx * (1 - e), from.ry + dy * e, 0); });
+}
 function exitAerial() {
   if (!aerial || busy()) return; const { from } = aerial; const a0 = camera.position.clone(), rx0 = camera.rotation.x, ry0 = camera.rotation.y;
   let dy = from.ry - ry0; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-  tween(0.8, q => { const e = q * q * (3 - 2 * q); camera.position.lerpVectors(a0, from.p, e); camera.rotation.set(rx0 + (from.rx - rx0) * e, ry0 + dy * e, 0); }, () => { aerial = null; });
+  tween(0.8, q => { const e = q * q * (3 - 2 * q); camera.position.lerpVectors(a0, from.p, e); camera.rotation.set(rx0 + (from.rx - rx0) * e, ry0 + dy * e, 0); }, () => { hubG.visible = true; aerial = null; });
 }
 const TREE_B = { x: 23.8, z: -2.1 };   // 나무 위치 (물웅덩이·새가 앉는 자리도 따라감)
 // 한유지 방 안쪽 오른편: 검은색·검회색 종이를 오려 겹쳐 붙인 2D 나무 (종이 질감, 3겹)
@@ -1606,6 +1616,7 @@ document.addEventListener('click', e => {
   const h = pick(); const kind = h && h.object.userData.kind;
   if (mode === 'wall' || mode === 'last') return advance();
   if (kind === 'shelf') return enterAerial(h.object.userData.shelf);
+  if (kind === 'board') return enterBoard();
   if (kind === 'video') { const vv = h.object.userData.video; if (roomBVideo && vv === roomBVideo.v) return roomBVideo.toggle(); const c = clips.get(vv); if (c && !c.ready) { c.want = !c.want; return; } if (vv.paused) { vv.volume = soundOn ? Math.min(1, SET.vol / 50) : 0; vv.play().catch(() => { }); } else vv.pause(); return; }
   if (kind === 'hall' || kind === 'work') return openModal(modalData[h.object.userData.pid]);
   if (kind === 'floor' && mode === 'free') return dashTo(h.point);
@@ -1627,6 +1638,7 @@ function updateHint(dt) {
   else if (!busy() && !modalOpen && controls.isLocked) {
     const h = pick(); const k = h && h.object.userData.kind;
     if (k === 'hall' || k === 'work') txt = '클릭: 확대';
+    else if (k === 'board') txt = '클릭: 한눈에 보기';
     else if (k === 'video') txt = h.object.userData.video.paused ? '클릭: 재생' : '클릭: 일시정지';
     else if (k === 'shelf') txt = '클릭: 위에서 내려다보기';
     else if (k === 'floor' && mode === 'free') txt = '클릭: 여기로 이동';
@@ -1685,7 +1697,7 @@ controls.addEventListener('lock', () => {
   updateStatus();
 });
 controls.addEventListener('unlock', () => {
-  if (aerial) { anims.length = 0; camera.position.copy(aerial.from.p); camera.rotation.set(aerial.from.rx, aerial.from.ry, 0); aerial = null; }
+  if (aerial) { anims.length = 0; camera.position.copy(aerial.from.p); camera.rotation.set(aerial.from.rx, aerial.from.ry, 0); hubG.visible = true; aerial = null; }
   if (menuOpen || settingsOpen) return;
   $('cross').style.display = 'none';
   if (mode !== 'free') return;
