@@ -734,9 +734,9 @@ const TREE_B = { x: 23.8, z: -2.1 };   // 나무 위치 (물웅덩이·새가 �
       addCollider(x - wd * 0.3, x + wd * 0.3, z - wd * 0.3, z + wd * 0.3);
     });
   }
-  paperCut('./assets/objects/dog.png?v=4', 2.1, 1.81, rb.x1 + 7.2, rb.z1 + 2.2, rb.x1 + 1, rb.z1 + 8);
-  paperCut('./assets/objects/cat.png?v=4', 1.25, 1.32, rb.x1 + 3.3, rb.z1 + 2.0, rb.x1 + 1, rb.z1 + 8);
-  spot(rb.x1 + 5.2, 6.2, rb.z1 + 6.2, rb.x1 + 5.2, 0.9, rb.z1 + 2.1, 0xfff1dc, 260, Math.PI / 5, 0.7);
+  paperCut('./assets/objects/dog.png?v=4', 2.1, 1.81, rb.x1 + 5.1, rb.z1 + 3.6, rb.x1 - 1.1, rb.z1 + 9.4);
+  paperCut('./assets/objects/cat.png?v=4', 1.25, 1.32, rb.x1 + 2.3, rb.z1 + 4.3, rb.x1 + 0.2, rb.z1 + 10.3);
+  spot(rb.x1 + 4.1, 6.2, rb.z1 + 6.2, rb.x1 + 4.1, 0.9, rb.z1 + 2.1, 0xfff1dc, 260, Math.PI / 5, 0.7);
 }
 
 // 문 위 표지판 + 문턱 빛
