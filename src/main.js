@@ -552,6 +552,7 @@ CONFIG.hall.panels.forEach((p, i) => {
 }
 // 받침대 위 3D 물건: 해당 작가 쪽 받침대에 색 순서대로 간격 없이 한 줄로 (flat=true면 얇은 스캔은 눕혀서 놓음)
 const SHRINK = { '플래너': 0.7, 'The_Great_Gatsby_Book_3D': 0.7 };   // 물건별 크기 보정
+const boardItems = {}; let shelvesDone = 0;   // 뒤 벽 TYME 보드에 쓸 물건 모음 (네 받침대가 다 차면 만듦)
 function placeShelf(person, dir, ORDER, K, flat, upright = [], lie = []) {
   const face = CONFIG.hall.panels.find(p => p.name === person); const f = face && face.face;
   if (f) {
@@ -559,7 +560,7 @@ function placeShelf(person, dir, ORDER, K, flat, upright = [], lie = []) {
     Promise.all(ORDER.map(n => new Promise(res => gl2.load(encodeURI(`${dir}/${n}.glb`), g => res(g.scene), undefined, e => { console.warn('물건 로드 실패', n, e); res(null); })))).then(objs => {
       const list = objs.map((o_, i_) => o_ && { o_, nm: ORDER[i_], up: upright.includes(ORDER[i_]) ? (['코카콜라제로라벨', 'GelatoCard'].includes(ORDER[i_]) ? -1 : 1) : 0, lay: lie.includes(ORDER[i_]) }).filter(Boolean).map(({ o_: obj, nm, up, lay }) => { if (SHRINK[nm]) obj.scale.multiplyScalar(SHRINK[nm]); if (flat || lay) { const b0 = new THREE.Box3().setFromObject(obj), sz = b0.getSize(new THREE.Vector3()); if (lay || sz.z < 0.5 * Math.min(sz.x, sz.y)) { const pv = new THREE.Group(); pv.add(obj); obj.rotation.x = -Math.PI / 2; obj = pv; } }
         if (up) { const rg = new THREE.Group(); rg.add(obj); obj.rotation.y += up * Math.PI / 2; obj = rg; }   // 세로로 세워 배치(길이 방향이 앞뒤)
-        const bb = new THREE.Box3().setFromObject(obj), c = bb.getCenter(new THREE.Vector3()); obj.position.sub(new THREE.Vector3(c.x, bb.min.y, c.z)); return { obj, w: (bb.max.x - bb.min.x) * OBJ_K }; });
+        const bb = new THREE.Box3().setFromObject(obj), c = bb.getCenter(new THREE.Vector3()); obj.position.sub(new THREE.Vector3(c.x, bb.min.y, c.z)); return { obj, nm, w: (bb.max.x - bb.min.x) * OBJ_K }; });
       list.forEach(({ obj }) => obj.traverse(m => {
         if (!m.isMesh) return;
         const conv = t => {
@@ -572,12 +573,14 @@ function placeShelf(person, dir, ORDER, K, flat, upright = [], lie = []) {
         m.userData.kind = 'shelf'; m.userData.shelf = shelfInfo; pickables.push(m);
       }));   // 받침대 조명에 색이 바래지 않게
       const total = list.reduce((a, b) => a + b.w, 0); let x = -total / 2;   // 간격 없이 딱 붙여서 한 줄로
-      for (const { obj, w } of list) {
+      for (const { obj, w, nm } of list) {
         const o = x + w / 2; x += w;
         const wrap = new THREE.Group(); wrap.add(obj); wrap.scale.setScalar(OBJ_K);
         wrap.position.set(nx * OBJ_D + tx * o, PED_H + 0.04, nz * OBJ_D + tz * o); wrap.rotation.y = Math.atan2(nx, nz); grp.add(wrap);
+        boardItems[nm] = wrap;
       }
       if (placeholders[f]) { hubG.remove(placeholders[f]); delete placeholders[f]; }
+      if (++shelvesDone === 4) buildBoard();
     });
   }
 }
@@ -585,6 +588,57 @@ placeShelf('한유지', '한유지 물건', ['명상록', '도둑맞은집중력
 placeShelf('장태원', '장태원 물건', ['코카콜라제로라벨', '이음카드', '리필심', '카누스틱', '펜뚜껑_하늘', '하트책갈피', '펜뚜껑_보라', '펜뚜껑_분홍', '플래너'], 5.5, true, ['코카콜라제로라벨', '리필심'], ['펜뚜껑_하늘', '펜뚜껑_보라', '펜뚜껑_분홍']);   // 원본 사진 순서·자세 그대로(모두 눕힘)
 placeShelf('박민호', '박민호 물건', ['LushLove', 'Keychain', 'GelatoCard', 'ImVita', 'EvahPirazzi', 'ATEX', 'Benton', 'Florizine'], 5, false, ['Keychain', 'GelatoCard'], ['LushLove', 'ImVita', 'Benton', 'Florizine']);   // 원본 사진 순서(왼쪽→오른쪽)
 placeShelf('권은영', '권은영 물건', ['Coldaewon_Cold_Q_Syrup_3D', 'MiseEnScene_Perfect_Serum_3D', 'LactoFit_Gold_3D', 'BRINGGREEN_Oil_Control_Paper_3D', 'OSULLOC_Honey_Pear_Tea_3D', 'The_Great_Gatsby_Book_3D', 'Korean_Passport_3D', 'Purple_Foam_Earplugs_3D', 'CASIO_Calculator_Closed_Cover_3D'], 5, true, ['Coldaewon_Cold_Q_Syrup_3D', 'LactoFit_Gold_3D', 'Purple_Foam_Earplugs_3D'], ['MiseEnScene_Perfect_Serum_3D', 'Purple_Foam_Earplugs_3D']);   // 원본 사진 순서, 얇은 물건은 눕힘
+// 중앙홀 뒤(북쪽) 벽: 네 사람의 물건 34개를 TYME 글자로 놓고 실로 획을 이음. 왼쪽→오른쪽 무지개색, 물건마다 같은 색 조명
+function buildBoard() {
+  const C = ['255,70,60', '255,145,40', '255,214,60', '80,205,110', '70,170,255', '80,95,255', '170,100,255', '255,110,185', '205,205,205'];
+  const ITEMS = [   // [파일 이름, 색 번호] — 색 순서대로 (8 = 무채색)
+    ['명상록', 0], ['코카콜라제로라벨', 0], ['LushLove', 0], ['Keychain', 0], ['Coldaewon_Cold_Q_Syrup_3D', 0],
+    ['도둑맞은집중력', 1], ['MiseEnScene_Perfect_Serum_3D', 1],
+    ['단무지', 2], ['이음카드', 2], ['GelatoCard', 2], ['ImVita', 2], ['LactoFit_Gold_3D', 2],
+    ['보편타당한당신_팜플렛', 3], ['리필심', 3], ['카누스틱', 3], ['EvahPirazzi', 3], ['BRINGGREEN_Oil_Control_Paper_3D', 3],
+    ['휴지', 4], ['펜뚜껑_하늘', 4], ['ATEX', 4], ['OSULLOC_Honey_Pear_Tea_3D', 4],
+    ['수첩', 5], ['하트책갈피', 5], ['The_Great_Gatsby_Book_3D', 5], ['Korean_Passport_3D', 5],
+    ['펜뚜껑_보라', 6], ['Florizine', 6], ['Purple_Foam_Earplugs_3D', 6], ['펜뚜껑_분홍', 7],
+    ['울장갑', 8], ['마우스', 8], ['플래너', 8], ['Benton', 8], ['CASIO_Calculator_Closed_Cover_3D', 8]];
+  const LETTERS = [   // p: 글자 안 위치(가로 0~1, 세로 0~1), s: 실로 잇는 순서
+    { p: [[0, 1], [.25, 1], [.5, 1], [.75, 1], [1, 1], [.5, .67], [.5, .33], [.5, 0]], s: [[0, 1, 2, 3, 4], [2, 5, 6, 7]] },
+    { p: [[0, 1], [.22, .76], [1, 1], [.78, .76], [.5, .52], [.5, .26], [.5, 0]], s: [[0, 1, 4], [2, 3, 4], [4, 5, 6]] },
+    { p: [[0, 0], [0, .33], [0, .67], [0, 1], [.25, .71], [.5, .42], [.75, .71], [1, 1], [1, .67], [1, .33], [1, 0]], s: [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]] },
+    { p: [[0, 0], [0, .5], [0, 1], [.5, 1], [1, 1], [.66, .5], [.5, 0], [1, 0]], s: [[4, 3, 2, 1, 0, 6, 7], [1, 5]] }];
+  const BW = 19.4, BH_ = 9.4, BY = 5, Z = -10 + T / 2 + 0.01, LW = 3.35, LH = 5.0, GAP = 1.35, x0 = -(4 * LW + 3 * GAP) / 2, y0 = 2.5;
+  const cv = document.createElement('canvas'); cv.width = 1940; cv.height = 940; const g = cv.getContext('2d');
+  const X = x => (x + BW / 2) * 100, Y = y => (BY + BH_ / 2 - y) * 100;
+  g.fillStyle = '#111115'; g.fillRect(0, 0, 1940, 940);
+  for (let i = 0; i < 26000; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.015)' : 'rgba(0,0,0,.08)'; g.fillRect(Math.random() * 1940, Math.random() * 940, 1 + Math.random() * 3, 1 + Math.random() * 3); }
+  let k = 0; const placed = [];
+  const spots = LETTERS.map((l, li) => {
+    const pts = l.p.map(([u, v]) => [x0 + li * (LW + GAP) + u * LW, y0 + v * LH]);
+    for (const i of pts.map((_, i) => i).sort((a, b) => pts[a][0] - pts[b][0] || pts[b][1] - pts[a][1])) { const [name, c] = ITEMS[k++]; placed.push({ name, c, p: pts[i] }); }
+    return { pts, s: l.s };
+  });
+  for (const { c, p } of placed) {   // 색 조명
+    g.save(); g.globalCompositeOperation = 'screen'; g.translate(X(p[0]), Y(p[1]) - 8); g.scale(125, 135);
+    const r = g.createRadialGradient(0, -0.12, 0, 0, 0, 1); r.addColorStop(0, `rgba(${C[c]},.20)`); r.addColorStop(0.4, `rgba(${C[c]},.11)`); r.addColorStop(0.72, `rgba(${C[c]},.035)`); r.addColorStop(1, `rgba(${C[c]},0)`);
+    g.fillStyle = r; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore();
+  }
+  for (const { pts, s } of spots) for (const path of s) {   // 실
+    const line = (dx, dy, style, w) => { g.save(); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = style; g.lineWidth = w; g.beginPath(); path.forEach((i, n) => g[n ? 'lineTo' : 'moveTo'](X(pts[i][0]) + dx, Y(pts[i][1]) + dy)); g.stroke(); g.restore(); };
+    line(6, 11, 'rgba(0,0,0,.45)', 5); line(0, 0, 'rgba(225,215,198,.55)', 2);
+  }
+  for (const { p } of placed) {   // 물건 그림자
+    const x = X(p[0]) + 11, y = Y(p[1]) + 24, r = g.createRadialGradient(x, y, 0, x, y, 46);
+    r.addColorStop(0, 'rgba(0,0,0,.6)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(x - 46, y - 46, 92, 92);
+  }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = MAXANISO;
+  const back = basicPlane(BW, BH_, tex); back.material.fog = false; back.material.toneMapped = false; back.position.set(0, BY, Z); world.add(back);
+  for (const { name, p } of placed) {
+    const src = boardItems[name]; if (!src) continue;
+    const c = src.clone(true); c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); c.scale.setScalar(1);
+    const bb = new THREE.Box3().setFromObject(c), size = bb.getSize(new THREE.Vector3()); c.position.copy(bb.getCenter(new THREE.Vector3()).negate());
+    const inner = new THREE.Group(); inner.add(c); if (size.y < Math.max(size.x, size.z) * 0.3) inner.rotation.x = Math.PI / 2;   // 눕혀 둔 얇은 물건은 앞면이 보이게 세움
+    const hold = new THREE.Group(); hold.add(inner); hold.rotation.y = -0.3; hold.scale.setScalar(0.78 / Math.max(size.x, size.y, size.z)); hold.position.set(p[0], p[1], Z + 0.3); world.add(hold);
+  }
+}
 // 받침대 위 물건 클릭 → 항공(위에서 내려다보기) 시점. 눈에 안 보이는 큰 클릭 영역을 줄 전체에 둠
 for (const p of CONFIG.hall.panels) {
   const [nx, nz] = FACES[p.face];
