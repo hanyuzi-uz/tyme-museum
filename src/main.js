@@ -697,6 +697,29 @@ sign('D', '#b4b6be', 9.78, 4.45, 5, -Math.PI / 2);
 // ---------------------------------------------------------------- 전시실 작품(영상/이미지)
 const videos = [];
 let roomBVideo = null;
+// 영상 미리 받기: 접속하자마자 파일을 통째로 받아 메모리에서 재생 (재생 중에는 인터넷이 느려도 끊기지 않음)
+// 받는 순서 = order. 아직 차례가 안 온 방에 먼저 들어가면 그 방 영상을 바로 받기 시작
+const clips = new Map();
+function preloadVideo(v, src, order) { clips.set(v, { v, src, order, started: false, ready: false, want: false, pct: 0 }); }
+async function fetchClip(c) {
+  if (c.started) return; c.started = true;
+  let url = c.src;   // 받기에 실패하면 바로 스트리밍
+  try {
+    const r = await fetch(c.src); if (!r.ok) throw 0;
+    const total = +r.headers.get('content-length') || 0, rd = r.body.getReader(), parts = []; let got = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; if (total) c.pct = Math.min(99, Math.floor(got / total * 100)); }
+    url = URL.createObjectURL(new Blob(parts, { type: 'video/mp4' }));
+  } catch { }
+  c.v.src = url; c.v.load(); c.ready = true;
+  if (c.want) { c.want = false; c.play ? c.play() : c.v.play().catch(() => { }); }
+}
+setTimeout(async () => {
+  if (document.body.classList.contains('is-mobile')) return;   // 모바일은 관람할 수 없으므로 받지 않음
+  for (const c of [...clips.values()].sort((a, b) => a.order - b.order)) await fetchClip(c);
+}, 0);
+const loadNote = document.createElement('div');
+loadNote.style.cssText = 'position:fixed;left:50%;bottom:14vh;transform:translateX(-50%);z-index:10;padding:8px 18px;background:rgba(12,12,14,.8);color:#fff;font-size:15px;pointer-events:none;display:none';
+document.body.appendChild(loadNote);
 function playIcon(size) {
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
   g.fillStyle = 'rgba(12,12,14,.65)'; g.beginPath(); g.arc(128, 128, 112, 0, 6.3); g.fill();
@@ -724,7 +747,7 @@ for (const [k, r] of Object.entries(RB)) {
     if (k === 'A') { const bz = basicPlane(w + 0.16, h + 0.16, null, { color: 0x050505 }); bz.position.set(wx + (east ? 0.008 : -0.008), 0.95 + h / 2, zc); bz.rotation.y = yaw; world.add(bz); }
     if (wk && wk.src) {
       if (/\.(mp4|webm|mov)$/i.test(wk.src)) {
-        const v = document.createElement('video'); v.src = wk.src; v.loop = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
+        const v = document.createElement('video'); v.loop = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous'; preloadVideo(v, wk.src, 3);
         const vt = new THREE.VideoTexture(v); vt.colorSpace = THREE.SRGBColorSpace;
         m.material.map = vt; m.material.needsUpdate = true;
         if (k === 'A') {   // 권은영 방: 클릭해야 재생, 끝나면 멈춤
@@ -908,29 +931,20 @@ statementPanel(CONFIG.rooms.B.statement, 5.4, 38, RB.B.x2 - T / 2 - 0.03, 3.5, -
     const say = t => { if (t === shownText) return; shownText = t; lg.clearRect(0, 0, 512, 96); lg.fillStyle = 'rgba(12,12,14,.75)'; lg.fillRect(0, 0, 512, 96); lg.fillStyle = '#fff'; lg.font = `700 40px ${FONT}`; lg.textAlign = 'center'; lg.textBaseline = 'middle'; lg.fillText(t, 256, 50); lt.needsUpdate = true; };
     const loading = basicPlane(2.4, 0.45, lt, { transparent: true, depthWrite: false }); loading.rotation.y = Math.PI; loading.position.set(cx, cy - 1.3, -T / 2 - 0.04); world.add(loading);
     const play = () => { v.volume = soundOn ? Math.min(1, SET.vol / 50) : 0; v.play().catch(e => { VB.fail = e.name; }); };
-    // 접속하자마자 영상 파일을 통째로 받아 두고 메모리에서 재생 (재생 중 끊김·멈춤 방지)
-    const ready = src => { v.src = src; v.load(); VB.ready = true; if (VB.want) { VB.want = false; play(); } const d = videos.find(x => x.room === RB.D); if (d) d.v.preload = 'auto'; };
-    setTimeout(async () => {
-      try {
-        const r = await fetch(wk.src); if (!r.ok) throw 0;
-        const total = +r.headers.get('content-length') || 0, rd = r.body.getReader(), parts = []; let got = 0;
-        for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; if (total) VB.pct = Math.min(99, Math.floor(got / total * 100)); }
-        ready(URL.createObjectURL(new Blob(parts, { type: 'video/mp4' })));
-      } catch { ready(wk.src); }   // 받기에 실패하면 바로 스트리밍
-    }, 0);
+    preloadVideo(v, wk.src, 2); const clip = clips.get(v); clip.play = play;
     // 클릭: 다 받았으면 바로 재생, 받는 중이면 진행률을 보여주고 끝나는 즉시 재생
-    VB.toggle = () => { VB.fail = ''; v.muted = false; stuck = 0; if (!VB.ready) VB.want = true; else if (v.paused) play(); else v.pause(); };
+    VB.toggle = () => { VB.fail = ''; v.muted = false; stuck = 0; if (!clip.ready) clip.want = true; else if (v.paused) play(); else v.pause(); };
     let last = -1, still = 0, stuck = 0;
     animCbs.push(dt => {
-      if (!VB.in) { VB.shown = false; VB.want = false; } else if (!v.paused && !v.seeking && v.currentTime > START + 0.15) VB.shown = true;
-      poster.visible = !VB.shown; ui.visible = v.paused && !VB.want;
+      if (!VB.in) { VB.shown = false; } else if (!v.paused && !v.seeking && v.currentTime > START + 0.15) VB.shown = true;
+      poster.visible = !VB.shown; ui.visible = v.paused && !clip.want;
       // 재생 중인데 시간이 3초 넘게 그대로면: ① 소리 장치 문제일 수 있어 소리 없이 다시 재생 ② 그래도 멈추면 상태를 화면에 표시
       still = !v.paused && v.currentTime === last ? still + dt : 0; last = v.currentTime;
       if (still > 3 && stuck === 0) { stuck = 1; still = 0; v.muted = true; v.pause(); play(); }
       else if (still > 3) stuck = 2;
       if (!v.paused && still === 0 && stuck === 2) stuck = 1;
       const err = VB.fail || (v.error && `오류 ${v.error.code}`);
-      const note = VB.want ? `불러오는 중… ${VB.pct || 0}%` : err ? `재생 실패: ${err}` : stuck === 2 ? `멈춤 ${v.readyState}-${v.networkState}-${v.currentTime.toFixed(1)}` : !v.paused && (!VB.shown || v.readyState < 3) ? '불러오는 중…' : !v.paused && v.muted ? '소리 없이 재생 중' : '';
+      const note = clip.want ? `불러오는 중… ${clip.pct}%` : err ? `재생 실패: ${err}` : stuck === 2 ? `멈춤 ${v.readyState}-${v.networkState}-${v.currentTime.toFixed(1)}` : !v.paused && (!VB.shown || v.readyState < 3) ? '불러오는 중…' : !v.paused && v.muted ? '소리 없이 재생 중' : '';
       loading.visible = !!note; if (note) say(note);
     });
   }
@@ -1184,7 +1198,7 @@ statementPanel(CONFIG.rooms.B.statement, 5.4, 38, RB.B.x2 - T / 2 - 0.03, 3.5, -
   if (wk && wk.src) {
     const rd = RB.D, VW = 6.4, VH = VW * 9 / 16, cy = 1.0 + VH / 2;
     const g0 = new THREE.Group(); g0.position.set(rd.x2 - T / 2 - 0.32, 0, (rd.z1 + rd.z2) / 2); g0.rotation.y = -Math.PI / 2; world.add(g0);   // 서쪽(입구)을 바라봄
-    const v = document.createElement('video'); v.src = wk.src; v.loop = true; v.playsInline = true; v.preload = 'metadata'; v.crossOrigin = 'anonymous';
+    const v = document.createElement('video'); v.loop = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous'; preloadVideo(v, wk.src, 4);
     const vt = new THREE.VideoTexture(v); vt.colorSpace = THREE.SRGBColorSpace; vt.minFilter = THREE.LinearFilter; vt.generateMipmaps = false;
     const scr = basicPlane(VW, VH, vt); scr.position.set(0, cy, 0.012); g0.add(scr);   // 조명 영향 없는 화면 = 영상 색 그대로
     const bz = basicPlane(VW + 0.24, VH + 0.24, null, { color: 0x050505 }); bz.position.set(0, cy, 0.004); g0.add(bz);
@@ -1224,16 +1238,16 @@ statementPanel(CONFIG.rooms.B.statement, 5.4, 38, RB.B.x2 - T / 2 - 0.03, 3.5, -
   }
   // 영상: 정면(서쪽) = 무용 루프, 오른쪽(북쪽, z=0) = 본편
   const playTex = playIcon;
-  function screen(src, w, x, y, z, yaw) {
-    const h = w * 9 / 16, v = document.createElement('video'); v.src = src; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
+  function screen(src, order, w, x, y, z, yaw) {
+    const h = w * 9 / 16, v = document.createElement('video'); v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous'; preloadVideo(v, src, order);
     const vt = new THREE.VideoTexture(v); vt.colorSpace = THREE.SRGBColorSpace;
     const g0 = new THREE.Group(); g0.position.set(x, y, z); g0.rotation.y = yaw; world.add(g0);
     g0.add(basicPlane(w + 0.08, h + 0.08, null, { color: 0x04050a }));
     const scr = basicPlane(w, h, vt); scr.position.z = 0.01; g0.add(scr);
     return { v, scr, g0 };
   }
-  const loop_ = screen(cfg.works[0].src, 8.2, X0 + 0.03, 2.75, ZC, Math.PI / 2);
-  const main_ = screen(cfg.works[1].src, 9.0, XC, 2.8, Z0 + 0.03, 0);
+  const loop_ = screen(cfg.works[0].src, 0, 8.2, X0 + 0.03, 2.75, ZC, Math.PI / 2);
+  const main_ = screen(cfg.works[1].src, 1, 9.0, XC, 2.8, Z0 + 0.03, 0);
   loop_.v.loop = true;
   videos.push({ v: loop_.v, room: rc_, muteWhile: main_.v });              // 방에 들어오면 자동 재생
   const ui = new THREE.Group(); ui.position.z = 0.02; main_.g0.add(ui); ui.add(playTex(1.2));
@@ -1538,7 +1552,7 @@ document.addEventListener('click', e => {
   const h = pick(); const kind = h && h.object.userData.kind;
   if (mode === 'wall' || mode === 'last') return advance();
   if (kind === 'shelf') return enterAerial(h.object.userData.shelf);
-  if (kind === 'video') { const vv = h.object.userData.video; if (roomBVideo && vv === roomBVideo.v) return roomBVideo.toggle(); if (vv.paused) { vv.volume = soundOn ? Math.min(1, SET.vol / 50) : 0; vv.play().catch(() => { }); } else vv.pause(); return; }
+  if (kind === 'video') { const vv = h.object.userData.video; if (roomBVideo && vv === roomBVideo.v) return roomBVideo.toggle(); const c = clips.get(vv); if (c && !c.ready) { c.want = !c.want; return; } if (vv.paused) { vv.volume = soundOn ? Math.min(1, SET.vol / 50) : 0; vv.play().catch(() => { }); } else vv.pause(); return; }
   if (kind === 'hall' || kind === 'work') return openModal(modalData[h.object.userData.pid]);
   if (kind === 'floor' && mode === 'free') return dashTo(h.point);
   if (mode === 'cave') return advance();
@@ -1847,18 +1861,24 @@ function step(dt) {
   if (paused) { for (const { v } of videos) if (!v.paused) { v.pause(); heldVideos.add(v); } }
   else if (heldVideos.size) { for (const v of heldVideos) v.play().catch(() => { }); heldVideos.clear(); }
   // 전시실 영상: 방 안에 있을 때만 재생
+  let waiting = null;
   for (const vr of paused ? [] : videos) {
     const { v, room, manual, ui } = vr;
     if (ui) ui.visible = v.paused;
     const inside = camera.position.x > room.x1 && camera.position.x < room.x2 && camera.position.z > room.z1 && camera.position.z < room.z2;
+    const clip = clips.get(v);
+    if (clip && !clip.ready) {
+      if (inside) { fetchClip(clip); if (!vr.restart && (!manual || clip.want)) waiting = clip; } else clip.want = false;
+    }
     if (vr.restart) {
       // 클릭해야 재생. 들어올 때 처음 장면으로, 나가면 멈춤
       if (inside && !vr.in) { try { v.currentTime = vr.start || 0; } catch { } }
       if (!inside && vr.in) { v.pause(); try { v.currentTime = vr.start || 0; } catch { } }
       vr.in = inside;
-    } else if (manual) { if (!inside && !v.paused) v.pause(); } else if (inside && v.paused) v.play().catch(() => { }); else if (!inside && !v.paused) v.pause();   // 미디어아트는 클릭해야 재생, 방을 나가면 멈춤
+    } else if (manual) { if (!inside && !v.paused) v.pause(); } else if (inside && v.paused && (!clip || clip.ready)) v.play().catch(() => { }); else if (!inside && !v.paused) v.pause();   // 미디어아트는 클릭해야 재생, 방을 나가면 멈춤
     v.volume = soundOn && !(vr.muteWhile && !vr.muteWhile.paused) ? Math.min(1, SET.vol / 50) : 0;   // 영상 소리(기본 음량 50 = 영상 100%)는 설정(음량·음소거)을 따름
   }
+  loadNote.style.display = waiting ? 'block' : 'none'; if (waiting) loadNote.textContent = `영상 불러오는 중… ${waiting.pct}%`;
   { // 장태원 방 음악: 영상을 클릭해 재생하면 함께 시작, 멈추거나 방을 나가면 서서히 꺼짐 / 복도·로비 배경음악
     const rd = RB.D, inD = camera.position.x > rd.x1 && camera.position.x < rd.x2 && camera.position.z > rd.z1 && camera.position.z < rd.z2;
     if (roomMusic) {
