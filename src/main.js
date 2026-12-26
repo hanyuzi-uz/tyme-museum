@@ -1746,7 +1746,7 @@ function goIntent() {            // 기획의도 벽 앞으로 바로 이동 (�
 }
 $('go-intent').addEventListener('click', e => { e.stopPropagation(); goIntent(); });
 {
-  const items = [['home', SPOTS.home.label], ...['A', 'B', 'C', 'D'].map(k => [k, `${roomName(CONFIG.rooms[k])} ${CONFIG.rooms[k].artist}`.replace(/</g, '&lt;')])];
+  const items = [['home', SPOTS.home.label], ...['A', 'C', 'D', 'B'].map(k => [k, `${roomName(CONFIG.rooms[k])} ${CONFIG.rooms[k].artist}`.replace(/</g, '&lt;')])];
   $('ctx-list').innerHTML = items.map(([k, t]) => `<button data-k="${k}">${t}</button>`).join('');
   $('ctx-list').addEventListener('click', e => {
     const k = e.target.dataset && e.target.dataset.k; if (!k) return;
