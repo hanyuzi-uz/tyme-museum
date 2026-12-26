@@ -302,14 +302,15 @@ wall(-2.5, TUN_END, 2.5, TUN_END, TUN_H, 0, CAVE, OUT);
 // 기획의도 검은 벽 (폭 4m) — 터널 쪽(+z) 면에 문장 표시
 const PART_Z = 13.2;
 const partMats = [];
+const intentMeshes = [];   // 클릭을 막는 기획의도 벽 (너머의 홀 전시가 눌리지 않게)
 const INTENT_Z = PART_Z + T / 2 + 2.9;   // 기획의도를 읽는 자리
 { const pm = new THREE.MeshStandardMaterial({ color: 0, roughness: 1, transparent: true }); partMats.push(pm);
-  const m = new THREE.Mesh(new THREE.BoxGeometry(4.8, 4, T), pm); m.position.set(0, 2.0, PART_Z); world.add(m); }   // 충돌 없음: 걸어서 통과
+  const m = new THREE.Mesh(new THREE.BoxGeometry(4.8, 4, T), pm); m.position.set(0, 2.0, PART_Z); world.add(m); m.userData.kind = 'intent'; intentMeshes.push(m); }   // 충돌 없음: 걸어서 통과
 {
   const I = CONFIG.intent, paras = [{ text: I.nameLabel, size: 34, color: '#ffffff', gap: 4 }, { text: I.name, size: 72, color: '#ffffff', weight: 700, gap: 10 }, { text: I.nameDesc, size: 38, color: '#ffffff', weight: 700, gap: 34, balance: true },
     { text: I.title, size: 34, color: '#ffffff', gap: 8 }, ...I.lines.map(t => ({ text: t, size: 42, color: '#d9d0b8', weight: 700, gap: 22, balance: true }))];
   const p = basicPlane(4.6, 3.8, cardTexture(4.6, 3.8, paras, { bg: '#000', ppm: 300, padX: 56, align: 'left', vcenter: true }), { transparent: true, fog: false }); partMats.push(p.material);
-  p.position.set(0, 1.85, PART_Z + T / 2 + 0.01); world.add(p);
+  p.position.set(0, 1.85, PART_Z + T / 2 + 0.01); world.add(p); p.userData.kind = 'intent'; intentMeshes.push(p);
 }
 
 // ---------------------------------------------------------------- 바닥·천장
@@ -1612,8 +1613,10 @@ function closeModal() { $('modal').classList.remove('on'); modalOpen = false; }
 const ray = new THREE.Raycaster(); ray.far = 16;
 function pick() {
   ray.setFromCamera(new THREE.Vector2(0, 0), camera);
-  const hits = ray.intersectObjects([...pickables, ...wallMeshes, ...(mode === 'free' ? floorMeshes : [])], false);
-  return hits.length ? hits[0] : null;
+  const hits = ray.intersectObjects([...pickables, ...intentMeshes, ...wallMeshes, ...(mode === 'free' ? floorMeshes : [])], false);
+  const h = hits.length ? hits[0] : null;
+  if (h && camera.position.z > PART_Z && ['hall', 'work', 'shelf', 'board'].includes(h.object.userData.kind)) return null;   // 기획의도 공간에서는 홀 전시를 누를 수 없음
+  return h;
 }
 document.addEventListener('click', e => {
   if (e.target.closest && e.target.closest('#go-intent, #map, #map-btn, #ctx, #overlay, #modal')) return;   // 버튼류는 각자 처리
@@ -1630,6 +1633,7 @@ document.addEventListener('click', e => {
   if (busy()) return;
   const h = pick(); const kind = h && h.object.userData.kind;
   if (mode === 'wall' || mode === 'last') return advance();
+  if (kind === 'intent') return camera.position.z > PART_Z ? enterHall() : undefined;   // 기획의도 벽: 넘어가서 중앙홀로
   if (kind === 'shelf') return enterAerial(h.object.userData.shelf);
   if (kind === 'board') return enterBoard();
   if (kind === 'video') { const vv = h.object.userData.video; if (roomBVideo && vv === roomBVideo.v) return roomBVideo.toggle(); const c = clips.get(vv); if (c && !c.ready) { c.want = !c.want; return; } if (vv.paused) { vv.volume = soundOn ? Math.min(1, SET.vol / 50) : 0; vv.play().catch(() => { }); } else vv.pause(); return; }
@@ -1653,6 +1657,7 @@ function updateHint(dt) {
   else if (!busy() && !modalOpen && controls.isLocked) {
     const h = pick(); const k = h && h.object.userData.kind;
     if (k === 'hall' || k === 'work') txt = '클릭: 확대';
+    else if (k === 'intent') txt = camera.position.z > PART_Z ? '클릭: 중앙홀로' : '';
     else if (k === 'board') txt = '클릭: 한눈에 보기';
     else if (k === 'video') txt = h.object.userData.video.paused ? '클릭: 재생' : '클릭: 일시정지';
     else if (k === 'shelf') txt = '클릭: 위에서 내려다보기';
