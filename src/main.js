@@ -1591,7 +1591,22 @@ function openModal(d) {
   $('modal-img').src = d.img || ''; $('modal-img').style.display = d.img ? '' : 'none';
   $('modal-title').textContent = d.title || ''; $('modal-text').textContent = d.text || '';
   $('modal').classList.add('on'); modalOpen = true;
+  fitModal();
 }
+// 확대창: 사진과 글 전체가 스크롤 없이 화면에 들어오도록 글자·사진 크기를 맞춤
+function fitModal() {
+  const box = $('modal-box'), img = $('modal-img'), tx = $('modal-text');
+  let font = 17, pic = 42;
+  const apply = () => { tx.style.fontSize = font + 'px'; img.style.maxHeight = pic + 'vh'; };
+  tx.classList.toggle('two', tx.textContent.length > 900); apply();
+  const over = () => box.offsetHeight > innerHeight * 0.95;
+  while (over() && font > 14) { font -= 0.5; apply(); }
+  while (over() && pic > 24) { pic -= 2; apply(); }
+  if (over()) tx.classList.add('two');   // 그래도 넘치면 두 단으로
+  while (over() && font > 9) { font -= 0.5; apply(); }
+}
+$('modal-img').addEventListener('load', () => { if (modalOpen) fitModal(); });
+addEventListener('resize', () => { if (modalOpen) fitModal(); });
 function closeModal() { $('modal').classList.remove('on'); modalOpen = false; }
 
 const ray = new THREE.Raycaster(); ray.far = 16;
