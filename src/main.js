@@ -1791,18 +1791,25 @@ const zoneOf = (x, z) => z >= 10.5 ? 'cave' : x <= -10.3 ? (z < 0 ? 'A' : 'C') :
 scene.traverse(o => { if (o.isPointLight || o.isSpotLight) zoneLights[zoneOf(o.position.x, o.position.z)].push(o); });
 let curZone = '';
 function applyZone(zn) {
-  const on = new Set(zoneLights[zn]);
-  if (zn === 'cave1') { zoneLights.cave.forEach(l => on.add(l)); zoneLights.hub.forEach(l => on.add(l)); }
+  const on = new Set(zoneLights[zn.replace('-', '')]);
+  if (zn.endsWith('-')) { }   // 전시실 안쪽: 그 방 조명만 (벽 너머 중앙홀 조명까지 계산하지 않아 영상이 덜 끊김)
+  else if (zn === 'cave1') { zoneLights.cave.forEach(l => on.add(l)); zoneLights.hub.forEach(l => on.add(l)); }
   else if (zn === 'cave2') zoneLights.cave.forEach(l => on.add(l));
   else if (zn === 'hub') for (const k of 'ABCD') zoneLights[k].forEach(l => { if (l.isPointLight) on.add(l); });
   else zoneLights.hub.forEach(l => on.add(l));
   for (const k in zoneLights) zoneLights[k].forEach(l => { l.visible = on.has(l); });
   curZone = zn;
 }
-const zoneNow = () => { const x = camera.position.x, z = camera.position.z; return z >= 24 ? 'cave2' : z >= 10.5 ? 'cave1' : zoneOf(x, z); };
+const look = new THREE.Vector3();
+const zoneNow = () => {
+  const x = camera.position.x, z = camera.position.z; if (z >= 24) return 'cave2'; if (z >= 10.5) return 'cave1';
+  const zn = zoneOf(x, z); if (zn === 'hub') return zn;
+  camera.getWorldDirection(look);
+  return Math.abs(x) > 12.5 && look.x * Math.sign(x) > -0.3 ? zn + '-' : zn;   // 문가이거나 중앙홀 쪽을 보면 홀 조명도 켬
+};
 let warming = true;   // 입장 화면 뒤에서 구역별 조명 조합을 미리 준비 (이동 중 끊김 방지)
 (async () => {
-  try { for (const zn of ['hub', 'A', 'B', 'C', 'D', 'cave1', 'cave2']) { applyZone(zn); await (renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve(renderer.compile(scene, camera))); } } catch (e) { }
+  try { for (const zn of ['hub', 'A', 'B', 'C', 'D', 'A-', 'B-', 'C-', 'D-', 'cave1', 'cave2']) { applyZone(zn); await (renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve(renderer.compile(scene, camera))); } } catch (e) { }
   warming = false; applyZone(zoneNow());
 })();
 const clock = new THREE.Clock();
