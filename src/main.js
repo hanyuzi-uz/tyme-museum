@@ -747,7 +747,7 @@ for (const [k, r] of Object.entries(RB)) {
     if (k === 'A') { const bz = basicPlane(w + 0.16, h + 0.16, null, { color: 0x050505 }); bz.position.set(wx + (east ? 0.008 : -0.008), 0.95 + h / 2, zc); bz.rotation.y = yaw; world.add(bz); }
     if (wk && wk.src) {
       if (/\.(mp4|webm|mov)$/i.test(wk.src)) {
-        const v = document.createElement('video'); v.loop = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous'; preloadVideo(v, wk.src, 3);
+        const v = document.createElement('video'); v.loop = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous'; preloadVideo(v, wk.src, 4);
         const vt = new THREE.VideoTexture(v); vt.colorSpace = THREE.SRGBColorSpace;
         m.material.map = vt; m.material.needsUpdate = true;
         if (k === 'A') {   // 권은영 방: 클릭해야 재생, 끝나면 멈춤
@@ -931,7 +931,7 @@ statementPanel(CONFIG.rooms.B.statement, 5.4, 38, RB.B.x2 - T / 2 - 0.03, 3.5, -
     const say = t => { if (t === shownText) return; shownText = t; lg.clearRect(0, 0, 512, 96); lg.fillStyle = 'rgba(12,12,14,.75)'; lg.fillRect(0, 0, 512, 96); lg.fillStyle = '#fff'; lg.font = `700 40px ${FONT}`; lg.textAlign = 'center'; lg.textBaseline = 'middle'; lg.fillText(t, 256, 50); lt.needsUpdate = true; };
     const loading = basicPlane(2.4, 0.45, lt, { transparent: true, depthWrite: false }); loading.rotation.y = Math.PI; loading.position.set(cx, cy - 1.3, -T / 2 - 0.04); world.add(loading);
     const play = () => { v.volume = soundOn ? Math.min(1, SET.vol / 50) : 0; v.play().catch(e => { VB.fail = e.name; }); };
-    preloadVideo(v, wk.src, 2); const clip = clips.get(v); clip.play = play;
+    preloadVideo(v, wk.src, 3); const clip = clips.get(v); clip.play = play;
     // 클릭: 다 받았으면 바로 재생, 받는 중이면 진행률을 보여주고 끝나는 즉시 재생
     VB.toggle = () => { VB.fail = ''; v.muted = false; stuck = 0; if (!clip.ready) clip.want = true; else if (v.paused) play(); else v.pause(); };
     let last = -1, still = 0, stuck = 0;
@@ -1198,7 +1198,7 @@ statementPanel(CONFIG.rooms.B.statement, 5.4, 38, RB.B.x2 - T / 2 - 0.03, 3.5, -
   if (wk && wk.src) {
     const rd = RB.D, VW = 6.4, VH = VW * 9 / 16, cy = 1.0 + VH / 2;
     const g0 = new THREE.Group(); g0.position.set(rd.x2 - T / 2 - 0.32, 0, (rd.z1 + rd.z2) / 2); g0.rotation.y = -Math.PI / 2; world.add(g0);   // 서쪽(입구)을 바라봄
-    const v = document.createElement('video'); v.loop = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous'; preloadVideo(v, wk.src, 4);
+    const v = document.createElement('video'); v.loop = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous'; preloadVideo(v, wk.src, 2);
     const vt = new THREE.VideoTexture(v); vt.colorSpace = THREE.SRGBColorSpace; vt.minFilter = THREE.LinearFilter; vt.generateMipmaps = false;
     const scr = basicPlane(VW, VH, vt); scr.position.set(0, cy, 0.012); g0.add(scr);   // 조명 영향 없는 화면 = 영상 색 그대로
     const bz = basicPlane(VW + 0.24, VH + 0.24, null, { color: 0x050505 }); bz.position.set(0, cy, 0.004); g0.add(bz);
