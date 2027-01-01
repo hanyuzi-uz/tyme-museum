@@ -1,0 +1,18 @@
+{
+  "tags": {
+    "Keychain": "(예시) 이 물건에 담긴 생각이나 경험",
+    "명상록": "(예시) 이 물건에 담긴 생각이나 경험",
+    "LactoFit_Gold_3D": "(예시) 이 물건에 담긴 생각이나 경험"
+  },
+  "links": [
+    { "a": "Keychain", "b": "LactoFit_Gold_3D", "color": "#8b83e6", "why": "(예시) 두 물건을 이은 이유" },
+    { "a": "Keychain", "b": "명상록", "color": "#e0648c", "why": "(예시) 두 물건을 이은 이유" },
+    { "a": "EvahPirazzi", "b": "Purple_Foam_Earplugs_3D", "color": "#5fb98a", "why": "(예시) 두 물건을 이은 이유" },
+    { "a": "ImVita", "b": "카누스틱", "color": "#e8925a", "why": "(예시) 두 물건을 이은 이유" },
+    { "a": "Benton", "b": "수첩", "color": "#5fa8e0", "why": "(예시) 두 물건을 이은 이유" },
+    { "a": "The_Great_Gatsby_Book_3D", "b": "도둑맞은집중력", "color": "#e3c65b", "why": "(예시) 두 물건을 이은 이유" },
+    { "a": "Korean_Passport_3D", "b": "플래너", "color": "#5fb98a", "why": "(예시) 두 물건을 이은 이유" },
+    { "a": "하트책갈피", "b": "보편타당한당신_팜플렛", "color": "#e8925a", "why": "(예시) 두 물건을 이은 이유" },
+    { "a": "리필심", "b": "단무지", "color": "#e0648c", "why": "(예시) 두 물건을 이은 이유" }
+  ]
+}

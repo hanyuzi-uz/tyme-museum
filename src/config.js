@@ -54,17 +54,35 @@ export const CONFIG = {
     models: [],
     // 로비 입구(남쪽) 벽에 흰 글씨로 적히는 설명문. [0]=출입구 왼편 벽부터(로비에서 입구를 바라볼 때)
     entryTexts: [
-      { title: '《무지개처럼, 우리는 하나가 아니기에 아름답지 않은가.》', sub: '오인환', lines: [
-        '참여자가 자신의 물건 가운데 무지개색에 해당하는 것을 찾아, 색의 순서대로 간격 없이 늘어놓고 사진으로 기록하는 참여형 작품이다.',
-        '저마다 다른 물건이 모여 만든 무지개는 하나가 아닌 우리를 보여 준다.',
-        '우리는 서울시립 북서울미술관의 《휴먼 에러》 전시에서 이 작품을 만났다.',
+      { title: '무지개처럼, 우리는 하나가 아니기에 아름답지 않은가', sub: '오인환  ·  2023-2026  ·  사진, 오브제, 가변크기', w: 7.2, h: 4.5, size: 28, lines: [
+        '오인환은 미술을 전공하지 않은 퀴어를 대상으로 미술사를 강연하고 함께 전시를 관람하는 이반미술모임을 16년째 지속해 오고 있다. <무지개처럼, 우리는 하나가 아니기에 아름답지 않은가>(2023-2026)는 모임의 15주년을 기념하여 진행한 프로젝트다. 참여자는 작가가 제시한 지시문에 따라 자신이 소유한 물건 중 무지개색에 해당하는 물건을 찾아 일정한 순서로 배열한 뒤 사진으로 기록한다.',
+        '작가는 색상과 배열 방식, 촬영 방법을 구체적으로 제시함으로써 형식을 제한하지만, 참여자들이 선택한 물건과 구성 방식은 모두 다르다. 누군가는 책이나 복권과 같은 단일한 물건에서 무지개색을 발견하고, 또 다른 이는 자신의 옷차림을 활용하거나 물건을 적층하여 조각처럼 연출하기도 한다. 이 물건들은 대부분 동시대 소비문화를 반영하는 공산품임에도, 각자의 선택과 배열 방식을 통해 개별적인 삶의 궤적과 취향을 드러낸다.',
+        '전시장에는 사진과 함께 실제 물건이 전시된다. 프로젝트가 처음 진행된 시점과 전시 시점 사이에 1년의 시차가 존재하기에, 사진 속 물건과 전시되는 물건에 차이를 보이기도 한다. 이 간극은 기록과 현재 사이의 거리를 드러내며, 변화하는 관계와 환경을 반영한다. 무지개색은 퀴어의 다양성을 긍정하는 기표로서, 서로 다른 삶과 경험이 모여 만든 집합체이자 차이를 긍정하며 공존하는 공동체의 가능성을 실현한다.',
       ] },
-      { title: '우리의 무지개', sub: 'TYME', lines: [
+      { title: '우리의 무지개', sub: 'TYME', h: 3.8, size: 38, lines: [
+        '우리는 서울시립 북서울미술관의 《휴먼 에러》 전시에서 이 작품을 만났다.',
         '작품의 지침을 따라, 네 사람이 각자의 일상에서 무지개색 물건을 찾아 나란히 놓았다.',
         '그 물건들을 3차원으로 옮겨 로비 가운데 받침대 네 면에 한 사람씩 올려 두고, 벽에는 각자의 사진과 생각을 함께 적었다.',
         '받침대의 물건을 클릭하면 위에서 내려다볼 수 있다.',
       ] },
     ],
+    // 작품 지침 (서쪽 벽, 권은영·박민호 방 문 사이) — 북서울미술관에서 찍은 지침 벽의 글 그대로
+    guide: {
+      title: '무지개처럼, 우리는 하나가 아니기에 아름답지 않은가.',
+      titleEn: "Isn't It Beautiful, Like a Rainbow, That We Are Not One.",
+      colors: ['#e2433f', '#f28a3c', '#f4e04d', '#8fd08a', '#5fb8ea', '#5b7be0', '#9a78d6'],
+      stepColors: ['#f0605c', '#f59a50', '#f4e04d', '#6cc07a', '#6cbcf0', '#ab8be6'],
+      steps: [
+        ['무지개 색에 해당하는 나의 물건들을 찾아봅니다.', 'Find your personal objects that correspond to the colors of the rainbow.'],
+        ['찾은 물건들을 무지개 색의 순서대로, 간격 없이 배열합니다.', 'Arrange those objects in rainbow order, with no gaps between items.'],
+        ['자연광이 들어오는 장소에서 진행할 것을 추천합니다.', "It's recommended to do this in a location with natural light."],
+        ['배열을 다양하게 바꾸어 보며 사진을 찍습니다.', 'Try different arrangements as you photograph them.'],
+        ['물건 주변에 여백이 충분히 보이도록 촬영합니다', 'When shooting, leave ample space around the objects in the frame.'],
+        ['촬영된 사진을 기획자에게 보냅니다', 'Submit the photographs to the organizer.'],
+      ],
+    },
+    // 뒤 벽(북쪽) = 물건 잇기 벽: 태그·연결 내용은 assets/links.json, 네 모퉁이 자리는 src/linkdata.js 의 CORNERS
+    tymeOnCeiling: true,   // 기존 TYME 글자(물건 34개)를 천장에 둠. false = 숨김
   },
 
   // ---- 개인 전시실 ------------------------------------------------------
@@ -95,8 +113,10 @@ export const CONFIG = {
         ],
       } },
     C: { label: 'ROOM C', title: 'Feel My Rhythm', custom: true, artist: '박민호', ratio: [16, 9], accent: 0x3d63ff, light: 0x5a7bff, lightI: 22,
-      // loop: 정면 벽(들어오면 자동 재생·반복), main: 오른쪽 벽(클릭 재생, 재생 중엔 loop 소리를 끔)
-      works: [{ src: 'assets/rooms/C/dance-loop.mp4', title: '色空 무용 루프' }, { src: 'assets/rooms/C/main.mp4', title: '色空' }],
+      // 첫 번째: 정면 벽(모션 그래픽, 들어오면 자동 재생·반복), 두 번째: 오른쪽 벽(본편, 클릭 재생. 재생 중엔 정면 소리를 끔)
+      works: [{ src: 'assets/rooms/C/motion-loop.mp4', title: '色空 모션 그래픽 루프' }, { src: 'assets/rooms/C/film.mp4', title: '色空' }],
+      statementScale: 0.65,   // 기획의도 글 크기 (1 = 처음 크기)
+      curtain: true,          // 입구 반투명 커튼
       // 왼쪽 벽 설명문: 왼쪽 단 한글, 오른쪽 단 영어
       statement: {
         title: '《色空》, 2026',
@@ -126,7 +146,7 @@ export const CONFIG = {
 
   // ---- 소리 -------------------------------------------------------------
   // 배경음악: 복도(시작 벽~기획의도)와 로비(중앙 홀). 전시실에 들어가면 서서히 꺼짐
-  bgm: { corridor: 'assets/bgm/corridor.mp3', lobby: 'assets/bgm/lobby.mp3', volume: 0.4 },   // volume: 설정 음량 50일 때 크기(0~1)
+  bgm: { corridor: 'assets/bgm/corridor.mp3', lobby: 'assets/bgm/lobby.mp3', volume: 0.4, lobbyScale: 0.5 },   // volume: 설정 음량 50일 때 크기(0~1), lobbyScale: 로비 음악만 더 작게(복도 대비 비율)
   sfx: true,        // 발소리·커튼 소리(웹에서 합성) 켜기/끄기
 
   // ---- 조작 안내(시작 벽/입장 화면) -----------------------------------

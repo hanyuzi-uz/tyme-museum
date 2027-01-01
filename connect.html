@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>물건 잇기 · TYME-lapse</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700&display=swap">
+<style>
+:root { --bg: #111115; --panel: #18181c; --line: #3a3a40; --ink: #f1efe9; --sub: #b9b5aa; --sel: #4a94e6; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { display: flex; flex-direction: column; background: #0b0b0d; color: var(--ink); font-family: "Nanum Myeongjo", "Noto Serif KR", "Batang", serif; word-break: keep-all; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 18px; }
+h1 { margin: 0; font-size: 19px; }
+#msg { flex: 1 1 180px; color: var(--sub); font-size: 14px; }
+button { min-height: 44px; padding: 0 16px; border: 1px solid #5a5b63; border-radius: 8px; background: #212127; color: var(--ink); font: 700 15px/1.2 inherit; font-family: inherit; cursor: pointer; }
+button:hover { background: #2d2d35; } button.main { background: #e8e6e1; color: #111; border-color: #e8e6e1; }
+button.bad { color: #ff9a9a; border-color: #7a4444; }
+:focus-visible { outline: 2px solid var(--sel); outline-offset: 2px; }
+#board { flex: 1 1 auto; min-height: 260px; overflow: auto; margin: 0 18px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+svg { display: block; width: 100%; height: 100%; min-width: 1000px; min-height: 484px; user-select: none; -webkit-user-select: none; }
+svg text { fill: #e8e6e1; font: 700 38px "Nanum Myeongjo", serif; text-anchor: middle; }
+.item { cursor: pointer; outline: none; } .item rect { fill: transparent; stroke: transparent; stroke-width: 5; }
+.item:hover rect, .item:focus-visible rect { stroke: #6d7480; } .item.on rect { stroke: var(--sel); } .item.off { opacity: .28; cursor: default; }
+.item .dot { opacity: 0; } .item.tagged .dot { opacity: 1; }
+.ln { fill: none; stroke-width: 5; opacity: .75; pointer-events: none; } .hit { fill: none; stroke: transparent; stroke-width: 34; cursor: pointer; pointer-events: stroke; }
+.dim .ln { opacity: .13; } .dim .ln.on { opacity: 1; }
+#panel { flex: none; min-height: 190px; margin: 12px 18px 18px; padding: 16px 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+#panel h2 { margin: 0 0 10px; font-size: 18px; }
+#panel p { margin: 0; color: var(--sub); line-height: 1.7; font-size: 15px; }
+textarea { display: block; width: 100%; height: 64px; padding: 10px 12px; background: #0f0f12; color: var(--ink); border: 1px solid #4a4b52; border-radius: 8px; font: 400 16px/1.5 inherit; font-family: inherit; resize: vertical; }
+label { display: block; font-size: 14px; color: var(--sub); } label textarea { margin-top: 6px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.sw { width: 44px; min-height: 44px; padding: 0; border-radius: 50%; border: 3px solid var(--panel); } .sw.on { outline: 2px solid #fff; }
+.gap { flex: 1; }
+@media (max-width: 640px) { #board { margin: 0 10px; } #panel { margin: 10px; padding: 14px; } header { padding: 10px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>물건 잇기</h1><span id="msg" role="status"></span>
+  <button id="load" type="button">파일 불러와 합치기</button><button id="save" class="main" type="button">links.json 저장</button>
+  <input id="file" type="file" accept=".json,application/json" multiple hidden>
+</header>
+<div id="board"></div>
+<section id="panel"></section>
+<script type="module">
+import { WALL, ITEMS, LABELS, COLOR_NAMES, COLOR_HEX, LINE_COLORS, curve, clean, merge, loadLinks } from './src/linkdata.js?v=20261229a';
+const KEY = 'tyme-links', $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg', S = 100;
+const X = x => (x + WALL.w / 2) * S, Y = y => (WALL.h / 2 - y) * S;
+const el = (tag, at = {}, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); e.append(...kids); return e; };
+const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const title = id => `${ITEMS[id].who}의 ${COLOR_NAMES[ITEMS[id].c]} 물건 · ${ITEMS[id].name}`;
+let stored = null; try { stored = JSON.parse(localStorage.getItem(KEY)); } catch {}
+let data = merge(await loadLinks('assets/links.json'), stored);
+let sel = null, from = null, color = LINE_COLORS[0];   // sel: {item} | {line},  from: 잇는 중인 첫 물건
+const live = () => data.links.filter(l => !l.del);
+const say = t => { $('msg').textContent = t; };
+function keep() { try { localStorage.setItem(KEY, JSON.stringify(data)); say('이 브라우저에 자동 저장됨'); } catch { say('자동 저장 실패 · links.json 으로 저장해 주세요'); } }
+
+const svg = el('svg', { viewBox: `0 0 ${WALL.w * S} ${WALL.h * S}`, 'aria-label': '네 사람의 물건과 연결선' }), lines = el('g'), items = el('g'), glow = el('g'), defs = el('defs'); svg.append(defs, glow, lines, items);
+COLOR_HEX.forEach((c, i) => defs.append(el('radialGradient', { id: 'g' + i }, el('stop', { offset: 0, 'stop-color': c, 'stop-opacity': 0.45 }), el('stop', { offset: 1, 'stop-color': c, 'stop-opacity': 0 })))); $('board').append(svg);
+for (const l of LABELS) svg.append(el('text', { x: X(l.x), y: Y(l.y) + 13 }, l.who));
+const nodes = {};
+for (const it of Object.values(ITEMS)) {
+  const w = WALL.pitch * S - 6, z = WALL.size * S, cx = X(it.x), cy = Y(it.y), g = el('g', { class: 'item', tabindex: 0, role: 'button', 'aria-label': title(it.id) });
+  const img = el('image', { href: encodeURI(`assets/link-thumbs/${it.id}.png`), x: cx - z / 2, y: cy - z / 2, width: z, height: z });
+  img.addEventListener('error', () => img.replaceWith(el('rect', { x: cx - 28, y: cy - 28, width: 56, height: 56, rx: 10, style: `fill:${COLOR_HEX[it.c]}` })));
+  g.append(el('rect', { x: cx - w / 2, y: cy - w / 2, width: w, height: w, rx: 12 }), img, el('circle', { class: 'dot', cx, cy: cy + it.row * -1 * (z / 2 + 24), r: 6, fill: '#e8e6e1' }));
+  g.addEventListener('click', e => { e.stopPropagation(); tap(it.id); });
+  g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(it.id); } });
+  glow.append(el('circle', { cx, cy, r: 95, fill: `url(#g${it.c})` })); items.append(g); nodes[it.id] = g;
+}
+svg.addEventListener('click', () => { sel = from = null; draw(); panel(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') { sel = from = null; draw(); panel(); } });
+
+function tap(id) {
+  if (from) {
+    if (ITEMS[id].who === ITEMS[from].who) return say('다른 팀원의 물건을 골라 주세요');
+    let l = live().find(l => (l.a === from && l.b === id) || (l.a === id && l.b === from));
+    if (!l) { l = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, a: from, b: id, color, why: '', at: Date.now() }; data.links.push(l); keep(); }
+    from = null; sel = { line: l.id }; draw(); panel(); $('panel').querySelector('textarea').focus(); return;
+  }
+  sel = { item: id }; draw(); panel();
+}
+function draw() {
+  const pt = p => p.map(([x, y]) => `${X(x)} ${Y(y)}`), on = l => sel && (sel.item ? l.a === sel.item || l.b === sel.item : l.id === sel.line);
+  lines.textContent = ''; lines.setAttribute('class', sel ? 'dim' : '');
+  for (const l of live()) {
+    const p = pt(curve(ITEMS[l.a], ITEMS[l.b])), d = `M${p[0]}C${p[1]},${p[2]},${p[3]}`, hit = el('path', { d, class: 'hit' });
+    hit.addEventListener('click', e => { e.stopPropagation(); from = null; sel = { line: l.id }; draw(); panel(); });
+    lines.append(el('path', { d, class: 'ln' + (on(l) ? ' on' : ''), stroke: l.color }), hit);
+  }
+  const cur = sel?.line && live().find(l => l.id === sel.line);
+  for (const id in nodes) {
+    const c = nodes[id].classList; c.toggle('on', from === id || sel?.item === id || !!cur && (cur.a === id || cur.b === id));
+    c.toggle('off', !!from && id !== from && ITEMS[id].who === ITEMS[from].who); c.toggle('tagged', !!data.tags[id]?.text);
+  }
+}
+function panel() {
+  const P = $('panel'); P.textContent = '';
+  if (from) {
+    P.append(h('h2', { textContent: `${title(from)} — 어떤 물건과 이을까요?` }), h('p', { textContent: '다른 팀원의 물건을 누르면 선이 이어집니다.' }), h('div', { className: 'row' }, h('button', { type: 'button', textContent: '취소', onclick: () => { sel = { item: from }; from = null; draw(); panel(); } })));
+  } else if (sel?.item) {
+    const id = sel.item, t = h('textarea', { value: data.tags[id]?.text || '', placeholder: '이 물건에 담긴 생각이나 경험', maxLength: 300 });
+    t.addEventListener('input', () => { data.tags[id] = { text: t.value, at: Date.now() }; keep(); nodes[id].classList.toggle('tagged', !!t.value); });
+    P.append(h('h2', { textContent: title(id) }), h('label', {}, '태그', t), h('div', { className: 'row' }, h('button', { type: 'button', className: 'main', textContent: '다른 물건과 잇기', onclick: () => { from = id; draw(); panel(); } })));
+  } else if (sel?.line) {
+    const l = live().find(l => l.id === sel.line), t = h('textarea', { value: l.why, placeholder: '두 물건을 이은 이유', maxLength: 300 });
+    t.addEventListener('input', () => { l.why = t.value; l.at = Date.now(); keep(); });
+    const sws = LINE_COLORS.map((c, i) => { const b = h('button', { type: 'button', className: 'sw' + (c === l.color ? ' on' : ''), onclick: () => { l.color = color = c; l.at = Date.now(); keep(); draw(); panel(); } }); b.style.background = c; b.setAttribute('aria-label', `선 색 ${i + 1}`); b.setAttribute('aria-pressed', c === l.color); return b; });
+    P.append(h('h2', { textContent: `${ITEMS[l.a].who}의 ${ITEMS[l.a].name} — ${ITEMS[l.b].who}의 ${ITEMS[l.b].name}` }), h('label', {}, '이은 이유', t),
+      h('div', { className: 'row' }, ...sws, h('span', { className: 'gap' }), h('button', { type: 'button', className: 'bad', textContent: '선 지우기', onclick: () => { l.del = true; l.at = Date.now(); sel = null; keep(); draw(); panel(); } })));
+  } else P.append(h('h2', { textContent: '물건을 눌러 태그를 적고, 다른 팀원의 물건과 이어 보세요' }), h('p', { textContent: '선을 누르면 이은 이유와 색을 바꿀 수 있습니다. 각자 작업한 뒤 links.json을 저장해 한 사람에게 보내면, 그 사람이 "파일 불러와 합치기"로 네 개를 하나로 모읍니다.' }));
+}
+$('save').onclick = () => {
+  const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })), download: 'links.json' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  say('저장한 links.json을 assets 폴더에 넣으면 전시관에 반영됩니다');
+};
+$('load').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  let ok = 0; const bad = [];
+  for (const f of e.target.files) { try { const d = JSON.parse(await f.text()); if (!d || !d.tags && !d.links) throw 0; data = merge(data, d); ok++; } catch { bad.push(f.name); } }
+  e.target.value = ''; sel = from = null; if (ok) keep(); draw(); panel();
+  say(`${ok}개 파일을 합쳤습니다 · 연결 ${live().length}개` + (bad.length ? ` · 읽지 못한 파일: ${bad.join(', ')}` : ''));
+};
+draw(); panel();
+</script>
+</body>
+</html>

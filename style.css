@@ -103,3 +103,9 @@ body.is-mobile #overlay { display: none; }
 #overlay .cl kbd { position: relative; box-sizing: border-box; width: 42px; padding: 8px 0 7px; text-align: center; }
 #overlay .cl .r.w { margin-right: 48px; }
 #overlay .cl kbd i { position: absolute; right: 4px; bottom: 5px; font: 700 11px/1 sans-serif; font-style: normal; color: #b4b5be; }
+
+/* 물건 잇기 벽: 태그·이유 말풍선과 조망용 커서 */
+#wall-tip { position: fixed; z-index: 12; display: none; max-width: min(420px, 80vw); padding: 14px 18px; background: rgba(18,18,21,.94); border: 1px solid #3a3a40; border-radius: 12px; pointer-events: none; word-break: keep-all; overflow-wrap: anywhere; }
+#wall-tip .t { font-size: 16px; font-weight: 700; color: #f1efe9; margin-bottom: 6px; }
+#wall-tip .d { font-size: 15px; line-height: 1.6; color: #cfccc4; white-space: pre-wrap; }
+#wall-cursor { position: fixed; left: -9px; top: -9px; width: 14px; height: 14px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 6px #000; z-index: 11; display: none; pointer-events: none; }

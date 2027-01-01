@@ -30,21 +30,37 @@ PC 브라우저(크롬/엣지)에서 1인칭으로 걸어 다니며 보는 3D �
 | 받침대 3D 작품 | `assets/hall-3d/` 에 `.glb` 넣고 `config.js`의 `hall.models`에 등록 |
 | 전시실 영상/이미지 | `assets/rooms/A~D/` 에 넣고 `config.js`의 `rooms.A.works` 에 등록 |
 | 복도·로비 배경음악 | `assets/bgm/corridor.mp3`, `lobby.mp3` 교체 (크기는 `config.js`의 `bgm.volume`) |
+| 로비 음악만 더 작게/크게 | `config.js`의 `bgm.lobbyScale` (지금 0.5 = 절반) |
 | 로비 입구 벽 설명문 | `config.js`의 `hall.entryTexts` |
+| 작품 지침 벽(서쪽) | `config.js`의 `hall.guide` |
+| 박민호 방 기획의도 크기 · 입구 커튼 | `config.js`의 `rooms.C.statementScale`, `curtain` |
+| 천장의 TYME 글자 켜기/끄기 | `config.js`의 `hall.tymeOnCeiling` |
+| 물건 잇기 벽의 태그·선·이유 | `connect.html` 에서 작성 → `assets/links.json` 교체 (아래 설명) |
+| 잇기 벽의 네 모퉁이 자리, 물건 이름 | `src/linkdata.js`의 `CORNERS`, `RAW` |
+
+## 물건 잇기 벽 (중앙홀 북쪽)
+1. `실행.bat`을 켠 뒤 `http://localhost:8080/connect.html` 을 엽니다. (마우스·터치 모두 가능)
+2. 물건을 눌러 태그를 적고, `다른 물건과 잇기` → 다른 팀원의 물건을 누른 뒤 이유와 선 색을 정합니다. 작업은 그 브라우저에 자동 저장됩니다.
+3. 각자 `links.json 저장`으로 파일을 받아 한 사람에게 보냅니다. 그 사람이 `파일 불러와 합치기`로 모은 뒤 다시 저장합니다.
+4. 완성된 `links.json`을 `assets/links.json`에 덮어쓰면 전시관에 나타납니다.
+
+예시 자료로 미리보기: `http://localhost:8080/?links=sample`
 
 ### 3D 파일(.glb) 규격
 실제 크기(m 단위), 위쪽 +Y, 원점은 바닥 중앙, 20MB 이하, 텍스처 2048px 이하.
 
 ### 영상 규격
 MP4(H.264), 작품당 1~2개, 가능하면 50MB 이하. 방 비율: A·C·D = 16:9, B = 4:3.
-박민호 방(C)은 `dance-loop.mp4`(정면, 자동 반복)와 `main.mp4`(오른쪽, 클릭 재생) 두 개를 씁니다. 본편 재생 중에는 루프 영상의 소리만 꺼집니다.
+박민호 방(C)은 `motion-loop.mp4`(정면, 14초 모션 그래픽, 자동 반복)와 `film.mp4`(오른쪽, 1분 26초 본편, 클릭 재생) 두 개를 씁니다. 본편 재생 중에는 루프 영상의 소리만 꺼집니다.
 
 ## 폴더
 ```
 index.html      화면
+connect.html    물건 잇기 편집 화면
 style.css       화면 스타일
 src/config.js   설정 (여기만 주로 수정)
 src/main.js     3D 공간·동작 코드
+src/linkdata.js 잇기 벽의 물건 목록·자리
 lib/            three.js (포함되어 있어 인터넷 없이 동작)
 assets/         사진·영상·3D·텍스트
 floorplan.svg   평면도
