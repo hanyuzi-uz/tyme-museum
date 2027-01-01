@@ -1634,28 +1634,31 @@ function swishSound(dur = 1.6, low = 300, high = 2200, vol = 0.5) {
   const g = actx.createGain(); g.gain.setValueAtTime(0.0001, actx.currentTime); g.gain.exponentialRampToValueAtTime(vol, actx.currentTime + dur * 0.35); g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
   s.connect(f); f.connect(g); g.connect(masterGain); s.start();
 }
-// 티켓 뜯는 소리: 절취선 구멍이 하나씩 '두두두둑' 뜯김 (짧은 타격음 11개가 점점 빨라지고 마지막이 가장 큼). 미리 만들어 두어 지연이 없음
-let tearBuf = null;
-function makeTear() {
-  if (!actx || tearBuf) return; const sr = actx.sampleRate, n = Math.floor(sr * 0.5), d = new Float32Array(n), N = 11;
-  const a1 = 1 - Math.exp(-2 * Math.PI * 3200 / sr), a2 = 1 - Math.exp(-2 * Math.PI * 500 / sr); let l1 = 0, l2 = 0;
-  const paper = new Float32Array(n); for (let i = 0; i < n; i++) { l1 += (Math.random() * 2 - 1 - l1) * a1; l2 += (l1 - l2) * a2; paper[i] = l1 - l2; }   // 종이 질감: 쉿 하는 고음을 뺀 중간 소리
-  let t0 = 0.002;
-  for (let k = 0; k < N; k++) {
-    const last = k === N - 1, amp = last ? 1.25 : 0.65 + Math.random() * 0.3, f = (last ? 150 : 210 + Math.random() * 90), dc = last ? 0.016 : 0.007 + Math.random() * 0.003, s0 = Math.floor(t0 * sr);
-    for (let i = 0; i < sr * 0.06 && s0 + i < n; i++) {
-      const t = i / sr, at = Math.min(1, t / 0.0008);
-      d[s0 + i] += amp * at * (paper[s0 + i] * 2.6 * Math.exp(-t / dc) + Math.sin(2 * Math.PI * f * t) * 0.55 * Math.exp(-t / (dc * 1.5)));
-    }
-    t0 += (0.041 - 0.0016 * k) * (0.88 + Math.random() * 0.24);
+// 티켓 절취선 뜯는 소리 (미리 만들어 두어 지연이 없음)
+// 절취선: 구멍 사이 종이가 하나씩 '톡' 끊어지는 짧은 울림이 10~20ms 간격으로, 세기와 음높이를 조금씩 달리하며 이어짐.
+// 바탕 잡음은 쓰지 않음(지지직거리지 않음). R() 은 간격·세기·음높이를 흔드는 데만 쓰고, 씨앗이 고정이라 항상 같은 소리
+function perfSamples(sr, o) {
+  let seed = o.seed; const R = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const gaps = []; let sum = 0; for (let k = 1; k < o.n; k++) { const g = 0.7 + 0.75 * R(); gaps.push(g); sum += g; }
+  const n = Math.floor(sr * (o.dur + 0.09)), d = new Float32Array(n); let peak = 0, at = 0.001;
+  for (let k = 0; k < o.n; k++) {
+    const u = k / (o.n - 1), s0 = Math.floor(at * sr), a = (0.5 + 0.5 * R()) * Math.min(1, 0.6 + 3 * u) * (u > 0.75 ? 1 - 0.55 * (u - 0.75) / 0.25 : 1);
+    if (k < gaps.length) at += gaps[k] / sum * o.dur;
+    const j = 0.88 + 0.24 * R(), M = [[850, 0.0036, 0.75], [1180, 0.0032, 1], [1560, 0.0026, 0.9], [2050, 0.0019, 0.5], [3300, 0.0010, 0.28], [4900, 0.0007, o.air]];   // [Hz, 여운(초), 세기]
+    const modes = M.map(([f, t, g]) => [f * j * (0.95 + 0.1 * R()) * o.pitch, t, g * (0.7 + 0.6 * R()), R() * 1.2]);
+    for (let i = 0; i < sr * 0.03 && s0 + i < n; i++) { const t = i / sr, up = 1 - Math.exp(-t / 0.0004); let y = 0; for (const [f, dc, g, ph] of modes) y += g * Math.sin(2 * Math.PI * f * t + ph) * Math.exp(-t / dc); d[s0 + i] += a * up * y; }
   }
-  let peak = 0; for (let i = 0; i < n; i++) { d[i] += paper[i] * 0.16 * Math.max(0, 1 - i / sr / 0.42); peak = Math.max(peak, Math.abs(d[i])); }
-  for (let i = 0; i < n; i++) d[i] /= peak;
-  tearBuf = actx.createBuffer(1, n, sr); tearBuf.copyToChannel(d, 0);
+  for (let i = 0; i < n; i++) { d[i] = Math.tanh(d[i] * 0.7); peak = Math.max(peak, Math.abs(d[i])); } for (let i = 0; i < n; i++) d[i] *= o.vol / peak; return d;
+}
+let tearBuf = null;
+const TEAR_SOUND = { seed: 3, dur: 0.32, n: 20, pitch: 0.86, air: 0.04, vol: 0.2 };   // 길이(초) · 끊어지는 구멍 수 · 음높이 배율 · 바삭함 · 크기(0~1)
+function makeTear() {
+  if (!actx || tearBuf) return; const d = perfSamples(actx.sampleRate, TEAR_SOUND);
+  tearBuf = actx.createBuffer(1, d.length, actx.sampleRate); tearBuf.copyToChannel(d, 0);
 }
 function tearSound() {
   if (!actx || !soundOn) return; makeTear();
-  const s = actx.createBufferSource(), g = actx.createGain(); s.buffer = tearBuf; g.gain.value = 0.8; s.connect(g); g.connect(masterGain); s.start();
+  const s = actx.createBufferSource(), g = actx.createGain(); s.buffer = tearBuf; g.gain.value = 1; s.connect(g); g.connect(masterGain); s.start();
 }
 function toggleSound() {
   soundOn = !soundOn;
