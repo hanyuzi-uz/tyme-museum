@@ -83,8 +83,8 @@ export const CONFIG = {
   // ---- 개인 전시실 ------------------------------------------------------
   // works: 영상/이미지 파일 (비어 있으면 회색 자리표시가 나옵니다)
   // 예) works: [{ src: 'assets/rooms/A/작품1.mp4', title: '작품 제목' }]
-  rooms: {
-    A: { label: 'ROOM A', title: '역설', artist: '권은영', ratio: [16, 9], accent: 0xe0584d, light: 0xff6a5a, lightI: 110, works: [{ src: 'assets/rooms/A/media-art.mp4', title: '불완전 =? 완전' }],
+  rooms: {   // screenW = 영상 화면 폭(m). 양옆 조명도 따라 움직임 (최대 7.2 권장)
+    A: { label: 'ROOM A', title: '역설', artist: '권은영', ratio: [16, 9], screenW: 7.0, accent: 0xe0584d, light: 0xff6a5a, lightI: 110, works: [{ src: 'assets/rooms/A/media-art.mp4', title: '불완전 =? 완전' }],
       // 벽면에 흰 글씨로 적히는 작품 기획 의도
       statement: {
         title: "《불완전 =? 완전》, 2026",
@@ -127,7 +127,7 @@ export const CONFIG = {
           "The title 《色空》 derives from a phrase in the Heart Sutra that brings these two ideas together: “Form is emptiness; emptiness is form” (色卽是空 空卽是色). Form is emptiness, and emptiness is form. This verse echoes Koo’s loop, in which following one side inevitably leads to the other, and resonates with Klein’s notion of the void in its understanding of emptiness as fullness. In this video, which begins and ends in darkness, the body as form empties itself by releasing sand, and the resulting void is filled once again with International Klein Blue sand.",
         ] },
       } },
-    D: { label: 'ROOM D', title: '시선의 틈', custom: true, artist: '장태원', ratio: [16, 9], accent: 0xb4b6be, light: 0xdfe6ee, lightI: 14, music: 'assets/rooms/D/music.mp3', works: [{ src: 'assets/rooms/D/media-art.mp4', title: '미디어아트' }],
+    D: { label: 'ROOM D', title: '시선의 틈', custom: true, artist: '장태원', ratio: [16, 9], screenW: 7.2, accent: 0xb4b6be, light: 0xdfe6ee, lightI: 14, music: 'assets/rooms/D/music.mp3', works: [{ src: 'assets/rooms/D/media-art.mp4', title: '미디어아트' }],
       // 왼쪽 벽에 흰 글씨로 적히는 작품의도
       statement: {
         title: "《시선의 틈》, 2026",

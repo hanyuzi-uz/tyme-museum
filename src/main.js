@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CONFIG } from './config.js?v=20270101b';
+import { CONFIG } from './config.js?v=20270101j';
 import { WALL, ITEMS, LABELS, COLOR_NAMES, COLOR_HEX, loadLinks } from './linkdata.js?v=20270101c';
 
 
@@ -408,12 +408,13 @@ for (const [k, r] of Object.entries(RB)) {
       fragmentShader: 'uniform vec3 col; uniform float op; varying vec2 vU; varying vec3 vN, vV; void main(){ float e = pow(abs(dot(normalize(vN), normalize(vV))), 2.2); gl_FragColor = vec4(col, op * e * pow(vU.y, 1.3)); }',
     });
     const beams = [];
-    for (const dz of [-3.9, 0, 3.9]) {   // 빛기둥은 작품(폭 6m) 양옆에만: 화면 앞을 지나가지 않게
+    const SX = Math.min(4.4, (rc.screenW || 6) / 2 + 0.85);
+    for (const dz of [-SX, 0, SX]) {   // 빛기둥은 작품 양옆에만: 화면 폭에 맞춰 바깥으로 물러나 화면 앞을 지나가지 않게
       const side = dz !== 0, fx = side ? wx + dir_ * 1.1 : lx;
-      const org = new THREE.Vector3(fx, hy, cz + dz), tgt = new THREE.Vector3(side ? wx + dir_ * 0.45 : wx, side ? 0 : 4.9, cz + dz), d = tgt.clone().sub(org), L = d.length();
+      const org = new THREE.Vector3(fx, hy, cz + dz), tgt = new THREE.Vector3(side ? wx + dir_ * 0.45 : wx, side ? 0 : 5.2, cz + dz), d = tgt.clone().sub(org), L = d.length();
       const l = spot(fx, hy, cz + dz, tgt.x, tgt.y, tgt.z, RED_L, 120, 0.34, 0.8, 8); flickerA.push({ l, I: l.intensity, home: l.position.clone(), sway: 0 });
       if (side) {
-        const cg = new THREE.CylinderGeometry(0.07, 0.6, L, 48, 1, true); cg.translate(0, -L / 2, 0);
+        const cg = new THREE.CylinderGeometry(0.07, 0.42, L, 48, 1, true); cg.translate(0, -L / 2, 0);
         const beam = new THREE.Mesh(cg, beamMat());
         beam.position.copy(org); beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), d.normalize()); world.add(beam); beams.push(beam);
       }
@@ -454,7 +455,7 @@ const hubG = new THREE.Group(); hubG.rotation.y = HUB_ROT; world.add(hubG);
   const pm = new THREE.Mesh(new THREE.BoxGeometry(PED * 2, PED_H, PED * 2), std(0x3b3c44, 0.6)); pm.position.y = PED_H / 2; hubG.add(pm); wallMeshes.push(pm);
   const t = new THREE.Mesh(new THREE.BoxGeometry(PED * 2 + 0.1, 0.04, PED * 2 + 0.1), new THREE.MeshStandardMaterial({ color: 0x55565f, roughness: 0.3, metalness: 0.2 }));
   t.position.set(0, PED_H + 0.02, 0); hubG.add(t);
-  addOBB(0, 0, PED + 0.1, PED + 0.1, HUB_ROT);
+  colliders.push({ round: true, cx: 0, cz: 0, r: PED + 0.45 });   // 둥근 충돌 영역: 네 모서리는 걸리지 않고 지나가며, 면 쪽은 받침대 바로 앞에서 부드럽게 미끄러짐
 }
 const RAINBOW = [0xe53935, 0xfb8c00, 0xfdd835, 0x43a047, 0x1e88e5, 0x3949ab, 0x6d4326, 0x141416];   // 빨주노초파남 + 갈색 + 검정
 const TAG_WORD = { '한유지': '단순함', '장태원': '소확행', '권은영': '일상의 아름다움', '박민호': '성분표 (Ingredients)' };   // 이름표에 이름 대신 작품을 설명하는 단어
@@ -556,12 +557,15 @@ CONFIG.hall.panels.forEach((p, i) => {
 }
 // 받침대 위 3D 물건: 해당 작가 쪽 받침대에 색 순서대로 간격 없이 한 줄로 (flat=true면 얇은 스캔은 눕혀서 놓음)
 const SHRINK = { '플래너': 0.7, 'The_Great_Gatsby_Book_3D': 0.7 };   // 물건별 크기 보정
+const calmFrame = async () => { do await new Promise(r => requestAnimationFrame(r)); while ($('enter').classList.contains('tear')); };   // 다음 장면까지 기다림 (티켓이 찢어지는 동안은 쉼)
+const shelfQueue = [];   // 받침대 물건은 입장 버튼이 열린 뒤 한 사람씩 불러옴 (prepareRest)
 const boardItems = {}; let shelvesDone = 0;   // 뒤 벽 TYME 보드에 쓸 물건 모음 (네 받침대가 다 차면 만듦)
 function placeShelf(person, dir, ORDER, K, flat, upright = [], lie = []) {
   const face = CONFIG.hall.panels.find(p => p.name === person); const f = face && face.face;
   if (f) {
     const OBJ_K = K, shelfInfo = { nx: FACES[f][0], nz: FACES[f][1] }, [nx, nz] = FACES[f], tx = nz, tz = -nx, gl2 = new GLTFLoader(), grp = new THREE.Group(); hubG.add(grp);
-    Promise.all(ORDER.map(n => new Promise(res => gl2.load(encodeURI(`${dir}/${n}.glb`), g => res(g.scene), undefined, e => { console.warn('물건 로드 실패', n, e); res(null); })))).then(objs => {
+    return Promise.all(ORDER.map(n => new Promise(res => gl2.load(encodeURI(`${dir}/${n}.glb`), g => res(g.scene), undefined, e => { console.warn('물건 로드 실패', n, e); res(null); })))).then(async objs => {
+      for (const o of objs) { const ts = new Set(); o && o.traverse(m => { for (const t of [].concat(m.material || [])) for (const q of ['map', 'emissiveMap', 'normalMap']) if (t[q]) ts.add(t[q]); }); for (const t of ts) { await calmFrame(); renderer.initTexture(t); } }   // 그림을 한 장씩 나눠 올려 끊김을 줄임
       const list = objs.map((o_, i_) => o_ && { o_, nm: ORDER[i_], up: upright.includes(ORDER[i_]) ? (['코카콜라제로라벨', 'GelatoCard'].includes(ORDER[i_]) ? -1 : 1) : 0, lay: lie.includes(ORDER[i_]) }).filter(Boolean).map(({ o_: obj, nm, up, lay }) => { if (SHRINK[nm]) obj.scale.multiplyScalar(SHRINK[nm]); if (flat || lay) { const b0 = new THREE.Box3().setFromObject(obj), sz = b0.getSize(new THREE.Vector3()); if (lay || sz.z < 0.5 * Math.min(sz.x, sz.y)) { const pv = new THREE.Group(); pv.add(obj); obj.rotation.x = -Math.PI / 2; obj = pv; } }
         if (up) { const rg = new THREE.Group(); rg.add(obj); obj.rotation.y += up * Math.PI / 2; obj = rg; }   // 세로로 세워 배치(길이 방향이 앞뒤)
         const bb = new THREE.Box3().setFromObject(obj), c = bb.getCenter(new THREE.Vector3()); obj.position.sub(new THREE.Vector3(c.x, bb.min.y, c.z)); return { obj, nm, w: (bb.max.x - bb.min.x) * OBJ_K }; });
@@ -588,10 +592,10 @@ function placeShelf(person, dir, ORDER, K, flat, upright = [], lie = []) {
     });
   }
 }
-placeShelf('한유지', '한유지 물건', ['명상록', '도둑맞은집중력', '단무지', '보편타당한당신_팜플렛', '휴지', '수첩', '울장갑', '마우스'], 3.2, false);
-placeShelf('장태원', '장태원 물건', ['코카콜라제로라벨', '이음카드', '리필심', '카누스틱', '펜뚜껑_하늘', '하트책갈피', '펜뚜껑_보라', '펜뚜껑_분홍', '플래너'], 5.5, true, ['코카콜라제로라벨', '리필심'], ['펜뚜껑_하늘', '펜뚜껑_보라', '펜뚜껑_분홍']);   // 원본 사진 순서·자세 그대로(모두 눕힘)
-placeShelf('박민호', '박민호 물건', ['LushLove', 'Keychain', 'GelatoCard', 'ImVita', 'EvahPirazzi', 'ATEX', 'Benton', 'Florizine'], 5, false, ['Keychain', 'GelatoCard'], ['LushLove', 'ImVita', 'Benton', 'Florizine']);   // 원본 사진 순서(왼쪽→오른쪽)
-placeShelf('권은영', '권은영 물건', ['Coldaewon_Cold_Q_Syrup_3D', 'MiseEnScene_Perfect_Serum_3D', 'LactoFit_Gold_3D', 'BRINGGREEN_Oil_Control_Paper_3D', 'OSULLOC_Honey_Pear_Tea_3D', 'The_Great_Gatsby_Book_3D', 'Korean_Passport_3D', 'Purple_Foam_Earplugs_3D', 'CASIO_Calculator_Closed_Cover_3D'], 5, true, ['Coldaewon_Cold_Q_Syrup_3D', 'LactoFit_Gold_3D', 'Purple_Foam_Earplugs_3D'], ['MiseEnScene_Perfect_Serum_3D', 'Purple_Foam_Earplugs_3D']);   // 원본 사진 순서, 얇은 물건은 눕힘
+shelfQueue.push(() => placeShelf('한유지', '한유지 물건', ['명상록', '도둑맞은집중력', '단무지', '보편타당한당신_팜플렛', '휴지', '수첩', '울장갑', '마우스'], 3.2, false));
+shelfQueue.push(() => placeShelf('장태원', '장태원 물건', ['코카콜라제로라벨', '이음카드', '리필심', '카누스틱', '펜뚜껑_하늘', '하트책갈피', '펜뚜껑_보라', '펜뚜껑_분홍', '플래너'], 5.5, true, ['코카콜라제로라벨', '리필심'], ['펜뚜껑_하늘', '펜뚜껑_보라', '펜뚜껑_분홍']));   // 원본 사진 순서·자세 그대로(모두 눕힘)
+shelfQueue.push(() => placeShelf('박민호', '박민호 물건', ['LushLove', 'Keychain', 'GelatoCard', 'ImVita', 'EvahPirazzi', 'ATEX', 'Benton', 'Florizine'], 5, false, ['Keychain', 'GelatoCard'], ['LushLove', 'ImVita', 'Benton', 'Florizine']));   // 원본 사진 순서(왼쪽→오른쪽)
+shelfQueue.push(() => placeShelf('권은영', '권은영 물건', ['Coldaewon_Cold_Q_Syrup_3D', 'MiseEnScene_Perfect_Serum_3D', 'LactoFit_Gold_3D', 'BRINGGREEN_Oil_Control_Paper_3D', 'OSULLOC_Honey_Pear_Tea_3D', 'The_Great_Gatsby_Book_3D', 'Korean_Passport_3D', 'Purple_Foam_Earplugs_3D', 'CASIO_Calculator_Closed_Cover_3D'], 5, true, ['Coldaewon_Cold_Q_Syrup_3D', 'LactoFit_Gold_3D', 'Purple_Foam_Earplugs_3D'], ['MiseEnScene_Perfect_Serum_3D', 'Purple_Foam_Earplugs_3D']));   // 원본 사진 순서, 얇은 물건은 눕힘
 // 중앙홀 천장: 네 사람의 물건 34개를 TYME 글자로 놓고 실로 획을 이음. 왼쪽→오른쪽 무지개색, 물건마다 같은 색 조명
 function buildBoard() {
   const C = ['255,70,60', '255,145,40', '255,214,60', '80,205,110', '70,170,255', '80,95,255', '170,100,255', '255,110,185', '205,205,205'];
@@ -887,13 +891,17 @@ async function fetchClip(c) {
   c.v.src = url; c.v.load(); c.ready = true;
   if (c.want) { c.want = false; c.play ? c.play() : c.v.play().catch(() => { }); }
 }
+let restDone; const restReady = new Promise(r => { restDone = r; });
 setTimeout(async () => {
   if (document.body.classList.contains('is-mobile')) return;   // 모바일은 관람할 수 없으므로 받지 않음
+  await restReady;   // 첫 화면과 물건이 먼저, 영상은 그다음 (방에 먼저 들어가면 그 방 영상은 바로 받음)
   for (const c of [...clips.values()].sort((a, b) => a.order - b.order)) await fetchClip(c);
 }, 0);
 const loadNote = document.createElement('div');
 loadNote.style.cssText = 'position:fixed;left:50%;bottom:14vh;transform:translateX(-50%);z-index:10;padding:8px 18px;background:rgba(12,12,14,.8);color:#fff;font-size:15px;pointer-events:none;display:none';
 document.body.appendChild(loadNote);
+// 화면을 빛기둥보다 나중에 그려, 어느 각도에서 봐도 영상 위에 빛이 겹쳐 보이지 않게 함
+function overBeams(...ms) { ms.forEach((m, i) => { m.material.transparent = true; m.renderOrder = 3 + i; }); }
 function playIcon(size) {
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
   g.fillStyle = 'rgba(12,12,14,.65)'; g.beginPath(); g.arc(128, 128, 112, 0, 6.3); g.fill();
@@ -909,16 +917,16 @@ for (const [k, r] of Object.entries(RB)) {
   const yaw = east ? -Math.PI / 2 : Math.PI / 2;
   const cz = (r.z1 + r.z2) / 2;
   const n = Math.max(1, rc.works.length);
-  const w = k === 'A' ? 6.0 : (n === 1 ? 4.8 : 3.9) * (rc.ratio[0] / rc.ratio[1] > 1.5 ? 1 : 0.78);
-  const h = w * rc.ratio[1] / rc.ratio[0];
+  const w = k === 'A' ? rc.screenW || 6.0 : (n === 1 ? 4.8 : 3.9) * (rc.ratio[0] / rc.ratio[1] > 1.5 ? 1 : 0.78);
+  const h = w * rc.ratio[1] / rc.ratio[0], by = Math.max(0.7, 2.66 - h / 2);   // 화면 아랫변 높이: 커져도 가운데가 눈높이 근처에 오게
   for (let i = 0; i < n; i++) {
     const wk = rc.works[i];
     const zc = n === 1 ? cz : cz + (i === 0 ? -2.5 : 2.5);
     if (rc.custom) continue;
     const label = `${rc.title || '제목 미정'}${n > 1 ? ' ' + (i + 1) : ''} · ${rc.ratio[0]}:${rc.ratio[1]}\n작품 자리`;
     const ph = cardTexture(w, h, [{ text: label, size: Math.round(h * 36), color: '#9aa3b4', weight: 300 }], { bg: '#1b1f27', border: '#3b4252', ppm: 200, pad: h * 200 * 0.28 });
-    const m = basicPlane(w, h, ph); m.position.set(wx, 0.95 + h / 2, zc); m.rotation.y = yaw; world.add(m);
-    if (k === 'A') { const bz = basicPlane(w + 0.16, h + 0.16, null, { color: 0x050505 }); bz.position.set(wx + (east ? 0.008 : -0.008), 0.95 + h / 2, zc); bz.rotation.y = yaw; world.add(bz); }
+    const m = basicPlane(w, h, ph); m.position.set(wx, by + h / 2, zc); m.rotation.y = yaw; world.add(m);
+    if (k === 'A') { const bz = basicPlane(w + 0.16, h + 0.16, null, { color: 0x050505 }); bz.position.set(wx + (east ? 0.008 : -0.008), by + h / 2, zc); bz.rotation.y = yaw; world.add(bz); }
     if (wk && wk.src) {
       if (/\.(mp4|webm|mov)$/i.test(wk.src)) {
         const v = document.createElement('video'); v.loop = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous'; preloadVideo(v, wk.src, 4);
@@ -930,7 +938,7 @@ for (const [k, r] of Object.entries(RB)) {
             if (!t) return; const show = map => { m.material.map = map; m.material.needsUpdate = true; };
             v.addEventListener('playing', () => show(vt)); v.addEventListener('ended', () => show(t)); if (v.paused) show(t);
           });
-          const ui = playIcon(1.0); ui.position.set(wx + (east ? -0.02 : 0.02), 0.95 + h / 2, zc); ui.rotation.y = yaw; world.add(ui);
+          const ui = playIcon(1.0); ui.position.set(wx + (east ? -0.02 : 0.02), by + h / 2, zc); ui.rotation.y = yaw; world.add(ui); overBeams(m, ui);
           m.userData.kind = 'video'; m.userData.video = v; pickables.push(m); videos.push({ v, room: r, manual: true, ui });
         } else videos.push({ v, room: r });
       } else {
@@ -1031,20 +1039,20 @@ statementPanel(CONFIG.rooms.B.statement, 5.4, 38, RB.B.x2 - T / 2 - 0.03, 3.5, -
     point(rd.x1 + side * 1.2, 3.4, (DZ1 + DZ2) / 2, col, side > 0 ? 10 : 3, side > 0 ? 5.5 : 4);
   }
   // ---- 작품 양옆 조명: 스포트 + 보이는 빛기둥
-  const VZ = 2.15, FIX = [[19.4, 5.3, zc - 4.15], [19.4, 5.3, zc + 4.15]];   // 조명 위치(작품 양옆)
+  const SZ_ = Math.min(4.45, (CONFIG.rooms.D.screenW || 6.4) / 2 + 0.95), FIX = [[19.4, 5.3, zc - SZ_], [19.4, 5.3, zc + SZ_]];   // 조명 위치(작품 양옆, 화면 폭에 맞춰 바깥으로)
   const ac = document.createElement('canvas'); ac.width = 4; ac.height = 128; const ag = ac.getContext('2d'); const agr = ag.createLinearGradient(0, 0, 0, 128); agr.addColorStop(0, '#ffffff'); agr.addColorStop(0.7, '#555555'); agr.addColorStop(1, '#000000'); ag.fillStyle = agr; ag.fillRect(0, 0, 4, 128);
   const aMap = new THREE.CanvasTexture(ac);
   for (const [fx, fy, fz] of FIX) {
     const tgt = new THREE.Vector3(FX - 0.2, 0.0, fz), org = new THREE.Vector3(fx, fy, fz), dir = tgt.clone().sub(org), L = dir.length();
-    spot(fx, fy, fz, tgt.x, 1.2, tgt.z, 0xe6ecf4, 330, 0.2, 0.75);
-    const bg = new THREE.CylinderGeometry(0.04, L * 0.2, L, 40, 1, true); bg.translate(0, -L / 2, 0);
+    spot(fx, fy, fz, tgt.x, 1.2, tgt.z, 0xe6ecf4, 330, 0.14, 0.75);
+    const bg = new THREE.CylinderGeometry(0.04, L * 0.12, L, 40, 1, true); bg.translate(0, -L / 2, 0);
     const beam = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ color: 0xdfe8f2, alphaMap: aMap, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
     beam.position.copy(org); beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.normalize()); world.add(beam);
     const fxm = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.14, 20), new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.6 })); fxm.position.set(fx, ROOM_H - 0.32, fz); world.add(fxm);
     const lens = new THREE.Mesh(new THREE.CircleGeometry(0.08, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false })); lens.rotation.x = Math.PI / 2; lens.position.set(fx, ROOM_H - 0.395, fz); world.add(lens);
   }
   // ---- 바닥 문양 (왼쪽 = 북쪽): 웅덩이의 잔물결
-  const RX = 16.6, RZ = zc - 2.7, add = (map, op) => new THREE.MeshBasicMaterial({ map: map || null, color: 0xdfe6ee, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const RX = 16.6, RZ = zc - 2.95, add = (map, op) => new THREE.MeshBasicMaterial({ map: map || null, color: 0xdfe6ee, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   const rings = [];
   for (const r of [0.38, 0.85, 1.4]) { const m = new THREE.Mesh(new THREE.RingGeometry(r - 0.012, r + 0.012, 96), add(null, 0.75)); m.rotation.x = -Math.PI / 2; m.position.set(RX, 0.016, RZ); world.add(m); }
   for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 96), add(null, 0)); m.rotation.x = -Math.PI / 2; m.position.set(RX, 0.018, RZ); world.add(m); rings.push(m); }   // 퍼져 나가는 물결
@@ -1053,7 +1061,7 @@ statementPanel(CONFIG.rooms.B.statement, 5.4, 38, RB.B.x2 - T / 2 - 0.03, 3.5, -
     g.fillStyle = '#fff'; g.beginPath(); g.moveTo(64, 38); g.bezierCurveTo(68, 52, 78, 60, 78, 70); g.arc(64, 70, 14, 0, Math.PI); g.bezierCurveTo(50, 60, 60, 52, 64, 38); g.fill();   // 물방울
     const d = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), add(new THREE.CanvasTexture(c), 0.95)); d.rotation.x = -Math.PI / 2; d.position.set(RX, 0.02, RZ); world.add(d); }
   // ---- 바닥 문양 (오른쪽 = 남쪽): 블라인드 틈으로 들어온 빛
-  const BX = 16.9, BZ = zc + 2.9;
+  const BX = 16.9, BZ = zc + 3.05;
   const blindTex = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 384; const g = c.getContext('2d'); g.filter = 'blur(7px)'; g.fillStyle = '#fff';
     for (let i = 0; i < 4; i++) { const y = 50 + i * 85; g.beginPath(); g.moveTo(40, y + 34); g.lineTo(470, y - 34); g.lineTo(470, y + 4); g.lineTo(40, y + 62); g.closePath(); g.fill(); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
@@ -1062,7 +1070,7 @@ statementPanel(CONFIG.rooms.B.statement, 5.4, 38, RB.B.x2 - T / 2 - 0.03, 3.5, -
   for (const [px, pz, rad] of [[RX, RZ, 1.55], [BX, BZ, 1.75]]) {
     const hy = ROOM_H - 0.4;
     spot(px, hy, pz, px, 0, pz, 0xe6ecf4, 120, Math.atan(rad / hy), 0.55);
-    const cg = new THREE.CylinderGeometry(0.07, rad, hy, 48, 1, true); cg.translate(0, -hy / 2, 0);
+    const cg = new THREE.CylinderGeometry(0.07, rad * 0.85, hy, 48, 1, true); cg.translate(0, -hy / 2, 0);
     const beam = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ color: 0xdfe8f2, alphaMap: aMap, transparent: true, opacity: 0.11, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
     beam.position.set(px, hy, pz); world.add(beam);
     const fxm = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.14, 20), new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.6 })); fxm.position.set(px, ROOM_H - 0.32, pz); world.add(fxm);
@@ -1370,7 +1378,7 @@ statementPanel(CONFIG.rooms.B.statement, 5.4, 38, RB.B.x2 - T / 2 - 0.03, 3.5, -
 {
   const wk = CONFIG.rooms.D.works[0];
   if (wk && wk.src) {
-    const rd = RB.D, VW = 6.4, VH = VW * 9 / 16, cy = 1.0 + VH / 2;
+    const rd = RB.D, VW = CONFIG.rooms.D.screenW || 6.4, VH = VW * 9 / 16, cy = Math.max(0.75 + VH / 2, 2.8);
     const g0 = new THREE.Group(); g0.position.set(rd.x2 - T / 2 - 0.32, 0, (rd.z1 + rd.z2) / 2); g0.rotation.y = -Math.PI / 2; world.add(g0);   // 서쪽(입구)을 바라봄
     const v = document.createElement('video'); v.loop = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous'; preloadVideo(v, wk.src, 2);
     const vt = new THREE.VideoTexture(v); vt.colorSpace = THREE.SRGBColorSpace; vt.minFilter = THREE.LinearFilter; vt.generateMipmaps = false;
@@ -1384,7 +1392,7 @@ statementPanel(CONFIG.rooms.B.statement, 5.4, 38, RB.B.x2 - T / 2 - 0.03, 3.5, -
     g.strokeStyle = 'rgba(255,255,255,.92)'; g.lineWidth = 8; g.beginPath(); g.arc(128, 128, 112, 0, 6.3); g.stroke();
     g.fillStyle = '#fff'; g.beginPath(); g.moveTo(104, 78); g.lineTo(104, 178); g.lineTo(188, 128); g.closePath(); g.fill();
     const it = new THREE.CanvasTexture(ic); it.colorSpace = THREE.SRGBColorSpace;
-    const icon = basicPlane(1.15, 1.15, it, { transparent: true, depthWrite: false }); icon.position.z = 0.004; ui.add(icon);
+    const icon = basicPlane(1.15, 1.15, it, { transparent: true, depthWrite: false }); icon.position.z = 0.004; ui.add(icon); overBeams(bz, scr, dim, icon);
     scr.userData.kind = 'video'; scr.userData.video = v; pickables.push(scr);
     videos.push({ v, room: rd, manual: true, ui });
   }
@@ -1626,17 +1634,24 @@ function swishSound(dur = 1.6, low = 300, high = 2200, vol = 0.5) {
   const g = actx.createGain(); g.gain.setValueAtTime(0.0001, actx.currentTime); g.gain.exponentialRampToValueAtTime(vol, actx.currentTime + dur * 0.35); g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
   s.connect(f); f.connect(g); g.connect(masterGain); s.start();
 }
-// 종이 찢는 소리: 누르는 순간 '툭' 하고 시작해, 티켓이 벌어지는 0.4초 동안 섬유가 뜯기는 잔소리가 이어짐. 미리 만들어 두어 지연이 없음
+// 티켓 뜯는 소리: 절취선 구멍이 하나씩 '두두두둑' 뜯김 (짧은 타격음 11개가 점점 빨라지고 마지막이 가장 큼). 미리 만들어 두어 지연이 없음
 let tearBuf = null;
 function makeTear() {
-  if (!actx || tearBuf) return; const sr = actx.sampleRate, n = Math.floor(sr * 0.42); tearBuf = actx.createBuffer(1, n, sr); const d = tearBuf.getChannelData(0);
-  let lp = 0, grain = 1, next = 0, peak = 0;
-  for (let i = 0; i < n; i++) {
-    const t = i / sr; if (i >= next) { grain = 0.25 + Math.random() * Math.random() * 1.6; next = i + sr * (0.002 + Math.random() * 0.007); }   // 2~9ms 마다 세기가 바뀌는 뜯김
-    const w = Math.random() * 2 - 1; lp += (w - lp) * 0.22; const snap = Math.exp(-t / 0.012) * 1.5;
-    d[i] = (w - lp) * (grain * Math.min(1, t / 0.002) * Math.pow(1 - t / 0.42, 1.3) + snap * Math.min(1, t / 0.001)); peak = Math.max(peak, Math.abs(d[i]));
+  if (!actx || tearBuf) return; const sr = actx.sampleRate, n = Math.floor(sr * 0.5), d = new Float32Array(n), N = 11;
+  const a1 = 1 - Math.exp(-2 * Math.PI * 3200 / sr), a2 = 1 - Math.exp(-2 * Math.PI * 500 / sr); let l1 = 0, l2 = 0;
+  const paper = new Float32Array(n); for (let i = 0; i < n; i++) { l1 += (Math.random() * 2 - 1 - l1) * a1; l2 += (l1 - l2) * a2; paper[i] = l1 - l2; }   // 종이 질감: 쉿 하는 고음을 뺀 중간 소리
+  let t0 = 0.002;
+  for (let k = 0; k < N; k++) {
+    const last = k === N - 1, amp = last ? 1.25 : 0.65 + Math.random() * 0.3, f = (last ? 150 : 210 + Math.random() * 90), dc = last ? 0.016 : 0.007 + Math.random() * 0.003, s0 = Math.floor(t0 * sr);
+    for (let i = 0; i < sr * 0.06 && s0 + i < n; i++) {
+      const t = i / sr, at = Math.min(1, t / 0.0008);
+      d[s0 + i] += amp * at * (paper[s0 + i] * 2.6 * Math.exp(-t / dc) + Math.sin(2 * Math.PI * f * t) * 0.55 * Math.exp(-t / (dc * 1.5)));
+    }
+    t0 += (0.041 - 0.0016 * k) * (0.88 + Math.random() * 0.24);
   }
+  let peak = 0; for (let i = 0; i < n; i++) { d[i] += paper[i] * 0.16 * Math.max(0, 1 - i / sr / 0.42); peak = Math.max(peak, Math.abs(d[i])); }
   for (let i = 0; i < n; i++) d[i] /= peak;
+  tearBuf = actx.createBuffer(1, n, sr); tearBuf.copyToChannel(d, 0);
 }
 function tearSound() {
   if (!actx || !soundOn) return; makeTear();
@@ -2007,6 +2022,7 @@ const mx = x => (x - XMIN) / XSPAN * MAP_W, mz = z => (zf(z) - ZMIN) / (ZM - ZMI
 const vel = new THREE.Vector3(); const R = 0.35;
 function blocked(x, z) {
   for (const c of colliders) {
+    if (c.round) { if (Math.hypot(x - c.cx, z - c.cz) < c.r - 1e-4) return true; else continue; }
     if (c.obb) {
       const dx = x - c.cx, dz = z - c.cz, xl = dx * c.c - dz * c.s, zl = dx * c.s + dz * c.c;
       if (Math.abs(xl) < c.hw + R && Math.abs(zl) < c.hd + R) return true; else continue;
@@ -2036,6 +2052,11 @@ function moveFree(dt) {
   if (target.lengthSq() > 0) target.normalize().multiplyScalar(speed);
   vel.lerp(target, 1 - Math.exp(-10 * dt));
   const dx = vel.x * dt, dz = vel.z * dt;
+  for (const c of colliders) if (c.round) {   // 둥근 영역 안으로 들어가려 하면 멈추지 않고 둘레를 따라 밀려 나감
+    let ox = camera.position.x + dx - c.cx, oz = camera.position.z + dz - c.cz; const d = Math.hypot(ox, oz);
+    if (d >= c.r || d < 0.01) continue; ox = c.cx + ox / d * c.r; oz = c.cz + oz / d * c.r;
+    if (!blocked(ox, oz)) { camera.position.set(ox, EYE, oz); return; }
+  }
   if (!blocked(camera.position.x + dx, camera.position.z)) camera.position.x += dx;
   if (!blocked(camera.position.x, camera.position.z + dz)) camera.position.z += dz;
   camera.position.y = EYE;
@@ -2063,13 +2084,33 @@ const zoneNow = () => {
   camera.getWorldDirection(look);
   return Math.abs(x) > 12.5 && look.x * Math.sign(x) > -0.3 ? zn + '-' : zn;   // 문가이거나 중앙홀 쪽을 보면 홀 조명도 켬
 };
-let warming = true;   // 입장 화면 뒤에서 구역별 조명 조합을 미리 준비 (이동 중 끊김 방지)
+let warming = true;   // 처음 보이는 곳만 준비해 입장 버튼을 열고, 나머지는 관람객이 복도를 지나는 동안 나눠서 준비
+// 셰이더가 다 준비됐는지 직접 확인 (three 의 compileAsync 는 도중에 재질이 지워지면 영영 끝나지 않을 수 있음)
+const shadersReady = async (max = 5000) => { const t = performance.now(); while (performance.now() - t < max && !renderer.info.programs.every(p => p.isReady())) await new Promise(r => setTimeout(r, 15)); };
 (async () => {
-  try { for (const zn of ['hub', 'A', 'B', 'C', 'D', 'A-', 'B-', 'C-', 'D-', 'cave1', 'cave2']) { applyZone(zn); await (renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve(renderer.compile(scene, camera))); } } catch (e) { }
+  try { applyZone(zoneNow()); renderer.compile(scene, camera); await shadersReady(); } catch (e) { console.warn('첫 준비 중 문제', e); }
   warming = false; applyZone(zoneNow());
   for (let ok = 0, last = performance.now(); ok < 12;) { await new Promise(r => requestAnimationFrame(r)); const n = performance.now(); ok = n - last < 90 ? ok + 1 : 0; last = n; }   // 끊김 없이 12장면을 이어 그린 뒤에 버튼을 엶
   setTimeout(ticketReady, 0);
+  await prepareRest();
 })();
+async function prepareZone(zn) {   // 한 구역의 조명 조합을 셰이더 한두 개씩 나눠 준비. 조명은 매번 지금 구역으로 되돌려 화면이 깜빡이지 않음
+  const one = new Map(); scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) if (!one.has(m)) one.set(m, o); });
+  const list = [...new Set(one.values())]; let i = 0;
+  while (i < list.length) {
+    await calmFrame(); const t = performance.now(), n = renderer.info.programs.length; applyZone(zn);
+    while (i < list.length && performance.now() - t < 10 && renderer.info.programs.length < n + 1) renderer.compile(list[i++], camera, scene);
+    applyZone(zoneNow()); if (renderer.info.programs.length > n) await shadersReady(1500);
+  }
+}
+async function prepareRest() {
+  try {
+    await prepareZone('cave1');
+    for (const f of shelfQueue) { await calmFrame(); await f(); }
+    for (const zn of ['hub', 'A', 'B', 'C', 'D', 'A-', 'B-', 'C-', 'D-']) await prepareZone(zn);
+  } catch (e) { console.warn('나머지 준비 중 문제', e); }
+  restDone();
+}
 setTimeout(ticketReady, 15000);   // 준비가 늦어져도 15초 뒤에는 입장할 수 있게
 const clock = new THREE.Clock();
 let fogN = 40, fogF = 140;
@@ -2170,7 +2211,7 @@ function step(dt) {
 }
 function loop() {
   step(Math.min(clock.getDelta(), 0.05));
-  if (!$('enter').classList.contains('tear')) renderer.render(scene, camera);   // 티켓이 찢어지는 동안은 가려진 3D 를 그리지 않아 더 매끄럽게
+  if (!warming && !$('enter').classList.contains('tear')) renderer.render(scene, camera);   // 티켓이 찢어지는 동안은 가려진 3D 를 그리지 않아 더 매끄럽게
   requestAnimationFrame(loop);
 }
 
