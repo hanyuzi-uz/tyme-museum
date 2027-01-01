@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CONFIG } from './config.js?v=20261229a';
-import { WALL, ITEMS, LABELS, COLOR_NAMES, COLOR_HEX, curve, loadLinks } from './linkdata.js?v=20261229a';
+import { CONFIG } from './config.js?v=20270101b';
+import { WALL, ITEMS, LABELS, COLOR_NAMES, COLOR_HEX, curve, loadLinks } from './linkdata.js?v=20270101c';
 
 
 const $ = id => document.getElementById(id);
@@ -818,7 +818,7 @@ const TREE_B = { x: 23.8, z: -2.1 };   // 나무 위치 (물웅덩이·새가 �
     });
   }
   paperCut('./assets/objects/dog.png?v=4', 2.1, 1.81, rb.x1 + 5.1, rb.z1 + 3.6, rb.x1 - 1.1, rb.z1 + 9.4);
-  paperCut('./assets/objects/cat.png?v=4', 1.25, 1.32, rb.x1 + 2.3, rb.z1 + 4.3, rb.x1 + 0.2, rb.z1 + 10.3);
+  paperCut('./assets/objects/cat.png?v=4', 1.25, 1.32, rb.x1 + 2.3, rb.z1 + 3.2, rb.x1 + 0.2, rb.z1 + 9.2);
   spot(rb.x1 + 4.1, 6.2, rb.z1 + 6.2, rb.x1 + 4.1, 0.9, rb.z1 + 2.1, 0xfff1dc, 260, Math.PI / 5, 0.7);
 }
 
@@ -833,17 +833,17 @@ sign('C', '#8fa8ff', -9.78, 4.45, 5, Math.PI / 2);
 sign('B', '#3fb8b0', 9.78, 4.45, -5, -Math.PI / 2);
 sign('D', '#b4b6be', 9.78, 4.45, 5, -Math.PI / 2);
 
-// 로비 입구 벽(남쪽) 설명문: 출입구 양옆에 흰 글씨 (클릭하면 크게)
-(CONFIG.hall.entryTexts || []).forEach((t, i) => {
+// 로비 입구 벽(남쪽) 설명문: 출입구 오른편에 흰 글씨 (클릭하면 크게)
+(CONFIG.hall.entryTexts || []).forEach(t => {
   const W = t.w || 6.4, Hh = t.h || 3.4, fs = t.size || 40;
   const p = basicPlane(W, Hh, cardTexture(W, Hh, [
     { text: t.title, size: 50, color: '#ffffff', weight: 700, gap: 8 }, { text: t.sub, size: fs < 36 ? 30 : 36, color: '#ffffff', gap: 36 },
     ...t.lines.map(x => ({ text: x, size: fs, color: '#f1efe9', gap: fs * 0.6, balance: true }))], { bg: 'rgba(0,0,0,0)', ppm: 220, padX: 20, align: 'left', vcenter: true }), { transparent: true, side: THREE.FrontSide });
-  p.position.set(i === 0 ? 6 : -6, 0.7 + Hh / 2, 10 - T / 2 - 0.02); p.rotation.y = Math.PI; world.add(p);
+  p.position.set(-6, 0.7 + Hh / 2, 10 - T / 2 - 0.02); p.rotation.y = Math.PI; world.add(p);
   registerPick(p, 'work', { img: '', title: t.title, text: [t.sub, ...t.lines].join('\n\n') });
 });
 
-// 작품 지침 벽: 권은영·박민호 방 문 사이(서쪽 벽). 북서울미술관에서 본 지침 벽처럼 회색 판에 무지개색 글씨
+// 작품 지침 벽: 로비 입구 왼편(남쪽 벽). 북서울미술관에서 본 지침 벽처럼 회색 판에 무지개색 글씨
 if (CONFIG.hall.guide) {
   const G = CONFIG.hall.guide, W = 5.4, H = 4.0, PPM = 260, c = document.createElement('canvas'); c.width = W * PPM; c.height = H * PPM; const g = c.getContext('2d');
   const bg = g.createRadialGradient(c.width / 2, c.height * 0.55, 60, c.width / 2, c.height * 0.55, c.width * 0.68); bg.addColorStop(0, '#45474d'); bg.addColorStop(1, '#1d1e22'); g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
@@ -858,8 +858,8 @@ if (CONFIG.hall.guide) {
     g.fillStyle = '#e4e1d8'; g.font = `400 27px ${FONT}`; g.fillText(en, 200, y + 40); y += 112;
   });
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = MAXANISO;
-  const x = -10 + T / 2; box(x + 0.04, 0.55 + H / 2, 0, 0.08, H, W, std(0x1d1e22));
-  const p = basicPlane(W, H, tex, { side: THREE.FrontSide }); p.position.set(x + 0.09, 0.55 + H / 2, 0); p.rotation.y = Math.PI / 2; world.add(p);
+  const z = 10 - T / 2; box(6, 0.55 + H / 2, z - 0.04, W, H, 0.08, std(0x1d1e22));
+  const p = basicPlane(W, H, tex, { side: THREE.FrontSide }); p.position.set(6, 0.55 + H / 2, z - 0.09); p.rotation.y = Math.PI; world.add(p);
   registerPick(p, 'work', { img: '', title: G.title, text: [G.titleEn, ...G.steps.map(q => q.join('\n'))].join('\n\n') });
 }
 
@@ -1464,13 +1464,13 @@ statementPanel(CONFIG.rooms.B.statement, 5.4, 38, RB.B.x2 - T / 2 - 0.03, 3.5, -
     });
   };
   const tx = canvasTex(Math.round(W * PPM), Math.round(H * PPM), draw);
-  const tm = basicPlane(W, H, tx, { transparent: true, side: THREE.FrontSide }); tm.scale.setScalar(cfg.statementScale); tm.position.set(XC, 4.65 - H * cfg.statementScale / 2, Z1 - 0.02);   // 윗줄은 띠 조명 바로 아래 그대로, 크기만 줄임
+  const tm = basicPlane(W, H, tx, { transparent: true, side: THREE.FrontSide }); tm.scale.setScalar(cfg.statementScale); const TOP = cfg.statementTop; tm.position.set(XC, TOP - H * cfg.statementScale / 2, Z1 - 0.02);   // 글의 가운데가 눈높이에 오게, 띠 조명도 함께 내림
   tm.rotation.y = Math.PI; world.add(tm);
   registerPick(tm, 'work', { img: '', title: S.title, text: [S.ko.sub, ...S.ko.paragraphs, S.en.sub, ...S.en.paragraphs].join('\n\n') });
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(W - 0.2, 0.1, 0.18), black); bar.position.set(XC, 4.92, Z1 - 0.1); world.add(bar);
-  const lit = new THREE.Mesh(new THREE.BoxGeometry(W - 0.4, 0.02, 0.06), new THREE.MeshBasicMaterial({ color: 0xfff6e6, toneMapped: false })); lit.position.set(XC, 4.86, Z1 - 0.1); world.add(lit);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(W - 0.2, 0.1, 0.18), black); bar.position.set(XC, TOP + 0.27, Z1 - 0.1); world.add(bar);
+  const lit = new THREE.Mesh(new THREE.BoxGeometry(W - 0.4, 0.02, 0.06), new THREE.MeshBasicMaterial({ color: 0xfff6e6, toneMapped: false })); lit.position.set(XC, TOP + 0.21, Z1 - 0.1); world.add(lit);
   const wash = canvasTex(8, 128, g => { const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(255,238,214,.22)'); gr.addColorStop(1, 'rgba(255,238,214,0)'); g.fillStyle = gr; g.fillRect(0, 0, 8, 128); });
-  const wm = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.2, 1.2), addM(wash)); wm.position.set(XC, 4.25, Z1 - 0.012); wm.rotation.y = Math.PI; world.add(wm);
+  const wm = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.2, 1.2), addM(wash)); wm.position.set(XC, TOP - 0.4, Z1 - 0.012); wm.rotation.y = Math.PI; world.add(wm);
   // 입구: 살짝 비치는 반투명 커튼 한 장 (걸어서 통과, 지나갈 때 흔들림)
   if (cfg.curtain) {
     const CW = 4.0, CH = DOOR_H - 0.03, SEG = 240, FOLDS = 19, geo = new THREE.PlaneGeometry(CW, CH, SEG, 8), pos = geo.attributes.position, n = pos.count;

@@ -4,7 +4,7 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 
 #cross { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%;
   background: rgba(255,255,255,.75); pointer-events: none; z-index: 5; display: none; }
-#hint { position: fixed; left: 50%; top: 57%; transform: translateX(-50%); font-size: 14px; color: #f1efe9;
+#hint { position: fixed; left: 50%; top: 57%; transform: translateX(-50%); font-size: 18px; font-weight: 700; color: #ffffff;
   text-shadow: 0 0 8px #000, 0 0 3px #000; pointer-events: none; z-index: 5; opacity: 0; transition: opacity .15s; white-space: nowrap; }
 #status { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); font-size: 13px; color: #b9b5aa;
   letter-spacing: .04em; text-shadow: 0 0 6px #000; pointer-events: none; z-index: 5; display: none; text-align: center; }
@@ -109,3 +109,6 @@ body.is-mobile #overlay { display: none; }
 #wall-tip .t { font-size: 16px; font-weight: 700; color: #f1efe9; margin-bottom: 6px; }
 #wall-tip .d { font-size: 15px; line-height: 1.6; color: #cfccc4; white-space: pre-wrap; }
 #wall-cursor { position: fixed; left: -9px; top: -9px; width: 14px; height: 14px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 6px #000; z-index: 11; display: none; pointer-events: none; }
+
+/* 확대창 아래 '클릭하면 닫힙니다' */
+#modal-box .small { margin-top: 6px; font-size: 17px; font-weight: 700; color: #e4e1d8; }

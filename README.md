@@ -32,7 +32,7 @@ PC 브라우저(크롬/엣지)에서 1인칭으로 걸어 다니며 보는 3D �
 | 복도·로비 배경음악 | `assets/bgm/corridor.mp3`, `lobby.mp3` 교체 (크기는 `config.js`의 `bgm.volume`) |
 | 로비 음악만 더 작게/크게 | `config.js`의 `bgm.lobbyScale` (지금 0.5 = 절반) |
 | 로비 입구 벽 설명문 | `config.js`의 `hall.entryTexts` |
-| 작품 지침 벽(서쪽) | `config.js`의 `hall.guide` |
+| 작품 지침 벽(로비 입구 왼편) | `config.js`의 `hall.guide` |
 | 박민호 방 기획의도 크기 · 입구 커튼 | `config.js`의 `rooms.C.statementScale`, `curtain` |
 | 천장의 TYME 글자 켜기/끄기 | `config.js`의 `hall.tymeOnCeiling` |
 | 물건 잇기 벽의 태그·선·이유 | `connect.html` 에서 작성 → `assets/links.json` 교체 (아래 설명) |

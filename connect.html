@@ -45,7 +45,7 @@ label { display: block; font-size: 14px; color: var(--sub); } label textarea { m
 <div id="board"></div>
 <section id="panel"></section>
 <script type="module">
-import { WALL, ITEMS, LABELS, COLOR_NAMES, COLOR_HEX, LINE_COLORS, curve, clean, merge, loadLinks } from './src/linkdata.js?v=20261229a';
+import { WALL, ITEMS, LABELS, COLOR_NAMES, COLOR_HEX, LINE_COLORS, curve, clean, merge, loadLinks } from './src/linkdata.js?v=20270101c';
 const KEY = 'tyme-links', $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg', S = 100;
 const X = x => (x + WALL.w / 2) * S, Y = y => (WALL.h / 2 - y) * S;
 const el = (tag, at = {}, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); e.append(...kids); return e; };
