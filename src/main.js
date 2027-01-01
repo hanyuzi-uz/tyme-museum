@@ -1594,9 +1594,13 @@ let actx = null, masterGain = null, soundOn = CONFIG.sfx;
 let roomMusic = null, roomMusicVol = 0, paused = false;
 const bgm = [];              // 복도·로비 배경음악 { zone, el, vol }
 const heldVideos = new Set();   // 일시정지 때 멈춘 영상 (계속하면 이어서 재생)
-function initAudio() {
+let audioReady = false;
+function warmAudio() {   // 소리 장치를 켜는 데 1초 가까이 걸릴 수 있어, 첫 화면이 뜰 때 미리 켜 둠 (소리는 클릭해야 남)
   if (actx) return;
-  try { actx = new (window.AudioContext || window.webkitAudioContext)(); masterGain = actx.createGain(); masterGain.gain.value = soundOn ? SET.vol / 100 : 0; masterGain.connect(actx.destination); } catch { }
+  try { actx = new (window.AudioContext || window.webkitAudioContext)(); masterGain = actx.createGain(); masterGain.gain.value = soundOn ? SET.vol / 100 : 0; masterGain.connect(actx.destination); makeTear(); } catch { }
+}
+function initAudio() {
+  warmAudio(); if (audioReady) return; audioReady = true;
   if (CONFIG.rooms.D.music) { roomMusic = new Audio(CONFIG.rooms.D.music); roomMusic.loop = true; roomMusic.volume = 0; roomMusic.preload = 'auto'; }
   for (const zone of ['corridor', 'lobby']) {
     const src = CONFIG.bgm && CONFIG.bgm[zone]; if (!src) continue;
@@ -1621,6 +1625,22 @@ function swishSound(dur = 1.6, low = 300, high = 2200, vol = 0.5) {
   f.frequency.setValueAtTime(low, actx.currentTime); f.frequency.exponentialRampToValueAtTime(high, actx.currentTime + dur * 0.5); f.frequency.exponentialRampToValueAtTime(low, actx.currentTime + dur);
   const g = actx.createGain(); g.gain.setValueAtTime(0.0001, actx.currentTime); g.gain.exponentialRampToValueAtTime(vol, actx.currentTime + dur * 0.35); g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
   s.connect(f); f.connect(g); g.connect(masterGain); s.start();
+}
+// 종이 찢는 소리: 누르는 순간 '툭' 하고 시작해, 티켓이 벌어지는 0.4초 동안 섬유가 뜯기는 잔소리가 이어짐. 미리 만들어 두어 지연이 없음
+let tearBuf = null;
+function makeTear() {
+  if (!actx || tearBuf) return; const sr = actx.sampleRate, n = Math.floor(sr * 0.42); tearBuf = actx.createBuffer(1, n, sr); const d = tearBuf.getChannelData(0);
+  let lp = 0, grain = 1, next = 0, peak = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr; if (i >= next) { grain = 0.25 + Math.random() * Math.random() * 1.6; next = i + sr * (0.002 + Math.random() * 0.007); }   // 2~9ms 마다 세기가 바뀌는 뜯김
+    const w = Math.random() * 2 - 1; lp += (w - lp) * 0.22; const snap = Math.exp(-t / 0.012) * 1.5;
+    d[i] = (w - lp) * (grain * Math.min(1, t / 0.002) * Math.pow(1 - t / 0.42, 1.3) + snap * Math.min(1, t / 0.001)); peak = Math.max(peak, Math.abs(d[i]));
+  }
+  for (let i = 0; i < n; i++) d[i] /= peak;
+}
+function tearSound() {
+  if (!actx || !soundOn) return; makeTear();
+  const s = actx.createBufferSource(), g = actx.createGain(); s.buffer = tearBuf; g.gain.value = 0.8; s.connect(g); g.connect(masterGain); s.start();
 }
 function toggleSound() {
   soundOn = !soundOn;
@@ -1835,16 +1855,24 @@ addEventListener('keydown', e => {
   if (!pauseShown() || e.repeat || e.key === 'Escape' || e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key)) return;
   e.preventDefault(); e.stopImmediatePropagation(); resume();
 }, true);
-$('enter').addEventListener('click', () => {
+// 입장 티켓: 버튼을 떼는 순간이 아니라 누르는 순간 바로 찢어지고, 소리도 같은 순간에 시작
+const TEAR_MS = 620;   // style.css 의 찢기 시간(.62s)과 같게
+let tearHold = false;
+function ticketReady() { const b = $('enter'); if (!b.classList.contains('wait')) return; b.classList.remove('wait'); if (!started) $('enter-t').textContent = '입장하기'; }   // 준비 중 → 입장하기
+function tearTicket() {
+  const b = $('enter'), ov = $('overlay'); if (started || b.classList.contains('wait') || b.classList.contains('tear') || ov.classList.contains('help')) return;
+  initAudio(); if (actx && actx.state === 'suspended') actx.resume();
+  tearSound(); b.classList.add('tear');
+  setTimeout(() => { b.classList.remove('tear'); if (!started) ov.classList.add('help'); }, TEAR_MS);   // 조작 안내 화면으로
+}
+setTimeout(warmAudio, 0);
+$('enter').addEventListener('pointerdown', e => { if (e.button === 0 && e.pointerType === 'mouse' && !started && !$('enter').classList.contains('wait')) { tearHold = true; tearTicket(); } });
+addEventListener('pointerup', () => setTimeout(() => { tearHold = false; }, 50));
+addEventListener('click', e => { if (tearHold && !started) { tearHold = false; e.stopImmediatePropagation(); } }, true);   // 누른 채 오래 있다 떼어도 안내 화면을 건너뛰지 않게
+$('enter').addEventListener('click', () => {   // 키보드(Enter)·펜, 그리고 일시정지 화면의 계속하기
   initAudio(); if (actx && actx.state === 'suspended') actx.resume();
   if (pauseShown()) return resume();
-  const b = $('enter'), ov = $('overlay'); if (b.classList.contains('tear')) return;
-  b.classList.add('tear');                                   // 점선을 따라 티켓이 찢어지는 연출 후 입장
-  setTimeout(() => {
-    b.classList.remove('tear');
-    if (!started) ov.classList.add('help');   // 처음이면 조작 안내 화면으로
-  }, 1550);
-  setTimeout(() => swishSound(0.7, 900, 5200, 0.55), 180);   // 종이 찢는 소리
+  tearTicket();
 });
 const helpOpen = () => !started && $('overlay').classList.contains('help');
 function leaveHelp() { $('overlay').classList.remove('help'); startGame(); }
@@ -2039,7 +2067,10 @@ let warming = true;   // 입장 화면 뒤에서 구역별 조명 조합을 미�
 (async () => {
   try { for (const zn of ['hub', 'A', 'B', 'C', 'D', 'A-', 'B-', 'C-', 'D-', 'cave1', 'cave2']) { applyZone(zn); await (renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve(renderer.compile(scene, camera))); } } catch (e) { }
   warming = false; applyZone(zoneNow());
+  for (let ok = 0, last = performance.now(); ok < 12;) { await new Promise(r => requestAnimationFrame(r)); const n = performance.now(); ok = n - last < 90 ? ok + 1 : 0; last = n; }   // 끊김 없이 12장면을 이어 그린 뒤에 버튼을 엶
+  setTimeout(ticketReady, 0);
 })();
+setTimeout(ticketReady, 15000);   // 준비가 늦어져도 15초 뒤에는 입장할 수 있게
 const clock = new THREE.Clock();
 let fogN = 40, fogF = 140;
 const fl = { t: 0, next: 45, m: 1 };   // 첫 깜빡임은 입장 45초 뒤, 이후 3분마다
@@ -2139,7 +2170,7 @@ function step(dt) {
 }
 function loop() {
   step(Math.min(clock.getDelta(), 0.05));
-  renderer.render(scene, camera);
+  if (!$('enter').classList.contains('tear')) renderer.render(scene, camera);   // 티켓이 찢어지는 동안은 가려진 3D 를 그리지 않아 더 매끄럽게
   requestAnimationFrame(loop);
 }
 

@@ -18,23 +18,25 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 #overlay .keys { display: flex; gap: 6px; justify-content: flex-end; }
 kbd { display: inline-block; min-width: 18px; padding: 6px 11px; background: #2a2b31; color: #f1efe9; border: 1px solid #8d8e98; border-bottom-width: 4px; border-radius: 7px; font: 700 14px/1 inherit; font-family: inherit; text-align: center; }
 #overlay .small, .small { font-size: 12px; color: #77756f; }
-#enter { display: flex; padding: 0; background: none; border: 0; color: #e8e6e1; cursor: pointer; font-family: inherit; margin: 22px 0; }
+#enter { position: relative; touch-action: manipulation; user-select: none; -webkit-user-select: none; display: flex; padding: 0; background: none; border: 0; color: #e8e6e1; cursor: pointer; font-family: inherit; margin: 22px 0; }
 #enter .tk { position: relative; display: block; line-height: 0; }
 #enter .tk-l { transform-origin: 100% 100%; } #enter .tk-r { transform-origin: 0 100%; }
 #enter b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; line-height: 1; letter-spacing: .3em; font-size: 18px; font-weight: 700; }
 #enter:hover svg { stroke: #fff; } #enter:hover b { color: #fff; }
 /* 티켓 찢기: 점선이 위부터 벌어지며 두 조각이 한 번의 흐름으로 부드럽게 떨어짐 (중간에 멈추는 지점 없음) */
-#enter svg { transition: fill .4s; }
+#enter::before { content: ''; position: absolute; inset: -18px -24px; }   /* 티켓 가장자리를 조금 벗어나도 눌리게 */
+#enter svg { transition: fill .08s; }
+#enter.wait { cursor: progress; } #enter.wait .tk { opacity: .45; }   /* 3D 준비가 끝날 때까지 */
 #enter.tear svg { fill: rgba(217,213,201,.14); }
-#enter.tear .tk-l { transform-origin: 100% 100%; animation: jagL .5s ease-out forwards, fallL 1.5s cubic-bezier(.45,.05,.55,.95) forwards, fadeTk 1.5s linear forwards; }
-#enter.tear .tk-r { transform-origin: 0 100%; animation: jagR .5s ease-out forwards, fallR 1.5s cubic-bezier(.45,.05,.55,.95) forwards, fadeTk 1.5s linear forwards; }
+#enter.tear .tk-l { transform-origin: 100% 100%; animation: jagL .2s ease-out forwards, fallL .62s cubic-bezier(.16,.7,.4,1) forwards, fadeTk .62s linear forwards; }
+#enter.tear .tk-r { transform-origin: 0 100%; animation: jagR .2s ease-out forwards, fallR .62s cubic-bezier(.16,.7,.4,1) forwards, fadeTk .62s linear forwards; }
 @keyframes jagL { from { clip-path: polygon(-5% -5%, 100% -5%, 100% 11%, 100% 22%, 100% 36%, 100% 49%, 100% 62%, 100% 76%, 100% 88%, 100% 105%, -5% 105%); } to { clip-path: polygon(-5% -5%, 100% -5%, 94% 11%, 100% 22%, 93% 36%, 100% 49%, 94% 62%, 100% 76%, 93% 88%, 100% 105%, -5% 105%); } }
 @keyframes jagR { from { clip-path: polygon(0 -5%, 105% -5%, 105% 105%, 0 105%, 0 88%, 0 76%, 0 62%, 0 49%, 0 36%, 0 22%, 0 11%); } to { clip-path: polygon(0 -5%, 105% -5%, 105% 105%, 0 105%, 2.4% 88%, 0 76%, 2.2% 62%, 0 49%, 2.6% 36%, 0 22%, 2.2% 11%); } }
 @keyframes fallL { to { transform: translate(-48px, 56px) rotate(-22deg); } }
 @keyframes fallR { to { transform: translate(30px, 40px) rotate(10deg); } }
 @keyframes fadeTk { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
 /* 조작 안내 화면은 서서히 나타남 */
-#overlay.help h1, #overlay.help ul { animation: fadeIn .8s ease both; }
+#overlay.help h1, #overlay.help ul { animation: fadeIn .45s ease both; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 /* 첫 화면: 제목 + 티켓만 / 다음 화면(.help): 조작 안내 + 아래쪽 '아무 곳이나 터치하세요' */
 #overlay #ov-sub, #overlay ul, #ov-tap { display: none; }
