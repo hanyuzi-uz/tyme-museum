@@ -3,7 +3,7 @@ import { PointerLockControls } from 'three/addons/controls/PointerLockControls.j
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CONFIG } from './config.js?v=20270101b';
-import { WALL, ITEMS, LABELS, COLOR_NAMES, COLOR_HEX, curve, loadLinks } from './linkdata.js?v=20270101c';
+import { WALL, ITEMS, LABELS, COLOR_NAMES, COLOR_HEX, loadLinks } from './linkdata.js?v=20270101c';
 
 
 const $ = id => document.getElementById(id);
@@ -651,10 +651,10 @@ function hangItem(name, size_) {
   const hold = new THREE.Group(); hold.add(inner); hold.rotation.y = -0.3; hold.scale.setScalar(size_ / Math.max(size.x, size.y, size.z)); return hold;
 }
 
-// 중앙홀 뒤(북쪽) 벽 = 하나의 큰 캔버스: 네 모퉁이에 한 사람씩 물건을 한 줄로, 이어진 물건은 선으로.
-//   평소에는 물건과 선만 보이고, 물건에 커서를 올리면 태그, 선에 올리면 이은 이유가 나타남
+// 중앙홀 뒤(북쪽) 벽 = 하나의 큰 캔버스: 네 모퉁이에 한 사람씩 물건을 한 줄로.
+//   선은 그리지 않음. 물건을 누르면 짝이 되는 물건만 함께 밝아지고, 가운데에 두 물건이 엮인 이유가 나타남
 //   내용: assets/links.json (connect.html 에서 만들어 저장). 주소 뒤에 ?links=sample 을 붙이면 예시 자료로 미리보기
-const LW = { data: { tags: {}, links: [] }, picks: [], lines: [], marks: {}, hover: null, cur: { x: 0, y: 0 } };
+const LW = { data: { tags: {}, links: [] }, items: {}, marks: {}, hover: null, pin: null, cur: { x: 0, y: 0 } };
 async function buildLinkWall() {
   const d = LW.data = await loadLinks(qs.get('links') === 'sample' ? 'assets/links.sample.json' : 'assets/links.json');
   d.links = d.links.filter(l => !l.del);
@@ -670,59 +670,65 @@ async function buildLinkWall() {
   }
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#e8e6e1'; g.font = `700 46px ${FONT}`;
   for (const l of LABELS) g.fillText(l.who, X(l.x), Y(l.y));
+  g.fillStyle = '#b9b5aa'; g.font = `400 40px ${FONT}`; g.fillText('물건을 누르면, 짝이 되는 물건과 엮인 이유가 나타납니다', X(0), Y(0));
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = MAXANISO;
   const back = basicPlane(WALL.w, WALL.h, tex, { fog: false }); G.add(back);
-  back.userData = { kind: 'board', board: 'link' }; pickables.push(back); LW.picks.push(back);
-  const hit = (geo, z, link) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ visible: false })); m.position.z = z; m.userData = { kind: 'link', link }; G.add(m); pickables.push(m); LW.picks.push(m); return m; };
+  back.userData = { kind: 'board', board: 'link' }; pickables.push(back);
+  const hit = (geo, z, link) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ visible: false })); m.position.z = z; m.userData = { kind: 'link', link }; G.add(m); pickables.push(m); return m; };
+  const veil = LW.veil = new THREE.Mesh(new THREE.PlaneGeometry(WALL.w, WALL.h), new THREE.MeshBasicMaterial({ color: 0x08080a, transparent: true, opacity: 0, fog: false, depthWrite: false })); veil.position.z = 1; veil.visible = false; veil.renderOrder = 5; G.add(veil);   // 짝을 고르면 나머지를 어둡게 덮는 막
   const fc = document.createElement('canvas'); fc.width = fc.height = 256; const fg = fc.getContext('2d'); fg.strokeStyle = '#4a94e6'; fg.lineWidth = 9; fg.beginPath(); fg.roundRect(8, 8, 240, 240, 26); fg.stroke();
   const frameTex = new THREE.CanvasTexture(fc); frameTex.colorSpace = THREE.SRGBColorSpace;   // 고른 물건 테두리
   for (const it of Object.values(ITEMS)) {
-    const h = hangItem(it.id, WALL.size); if (h) { h.position.set(it.x, it.y, 0.3); G.add(h); }
+    const h = hangItem(it.id, WALL.size); if (h) { h.position.set(it.x, it.y, 0.3); G.add(h); LW.items[it.id] = h; }
     const mk = basicPlane(WALL.pitch, WALL.pitch * 1.06, frameTex, { transparent: true, fog: false, depthWrite: false }); mk.position.set(it.x, it.y, 0.3); mk.visible = false; G.add(mk); LW.marks[it.id] = mk;
     const hb = hit(new THREE.BoxGeometry(WALL.pitch * 0.96, WALL.pitch, 0.5), 0.3, { item: it.id }); hb.position.x = it.x; hb.position.y = it.y;
   }
-  d.links.forEach((l, i) => {
-    const z = 0.28 + i * 0.002, c = new THREE.CubicBezierCurve3(...curve(ITEMS[l.a], ITEMS[l.b]).map(([x, y]) => new THREE.Vector3(x, y, 0)));
-    const m = new THREE.Mesh(new THREE.TubeGeometry(c, 72, 0.022, 6), new THREE.MeshBasicMaterial({ color: l.color, transparent: true, opacity: 0.7, fog: false, toneMapped: false, depthWrite: false })); m.position.z = z; G.add(m);
-    LW.lines.push({ l, m }); hit(new THREE.TubeGeometry(c, 48, 0.12, 5), z, { line: l.id });
-  });
 }
-const wallTip = document.createElement('div'); wallTip.id = 'wall-tip'; document.body.appendChild(wallTip);
+const wallWhy = document.createElement('div'); wallWhy.id = 'wall-why'; wallWhy.setAttribute('role', 'status'); document.body.appendChild(wallWhy);
 const wallCur = document.createElement('div'); wallCur.id = 'wall-cursor'; document.body.appendChild(wallCur);
-const itemTitle = id => `${ITEMS[id].who}의 ${COLOR_NAMES[ITEMS[id].c]} 물건 · ${ITEMS[id].name}`;
-function setLinkHover(h) {   // h: null | {item} | {line}
-  const key = h ? h.item ? 'i' + h.item : 'l' + h.line : null;
-  if (key !== LW.hover) {
-    LW.hover = key; const lit = new Set();
-    for (const { l, m } of LW.lines) { const on = h && (h.item ? l.a === h.item || l.b === h.item : l.id === h.line); m.material.opacity = !h ? 0.7 : on ? 1 : 0.13; if (on && h.line) { lit.add(l.a); lit.add(l.b); } }
-    if (h?.item) lit.add(h.item);
-    for (const id in LW.marks) LW.marks[id].visible = lit.has(id);
-    wallTip.textContent = '';
-    if (h) {
-      const add = (cls, t) => { const e = document.createElement('div'); e.className = cls; e.textContent = t; wallTip.appendChild(e); };
-      if (h.item) { add('t', itemTitle(h.item)); add('d', `태그: ${LW.data.tags[h.item]?.text || '작성 예정'}`); }
-      else { const l = LW.lines.find(x => x.l.id === h.line).l; add('t', `${ITEMS[l.a].who}의 ${ITEMS[l.a].name} — ${ITEMS[l.b].who}의 ${ITEMS[l.b].name}`); add('d', `이은 이유: ${l.why || '작성 예정'}`); }
-    }
-    wallTip.style.display = h ? 'block' : 'none';
-  }
-  if (h) {   // 커서(또는 화면 가운데 점) 옆에, 화면 밖으로 나가지 않게
-    const x = aerial?.board === 'link' ? LW.cur.x : innerWidth / 2, y = aerial?.board === 'link' ? LW.cur.y : innerHeight / 2, w = wallTip.offsetWidth, hh = wallTip.offsetHeight;
-    wallTip.style.left = Math.max(12, Math.min(innerWidth - w - 12, x + 22)) + 'px'; wallTip.style.top = (y + 26 + hh > innerHeight - 12 ? y - hh - 22 : y + 26) + 'px';
-  }
+const linksOf = id => LW.data.links.filter(l => l.a === id || l.b === id);
+function pinLink(id) {        // 물건 고르기 (null = 고르기 취소). 짝이 여럿이면 누를 때마다 다음 짝
+  if (!id) { LW.pin = null; wallWhy.style.display = 'none'; updateStatus(); return; }
+  const ls = linksOf(id), cur = LW.pin?.l ? ls.indexOf(LW.pin.l) : -1, l = ls[(cur + 1) % ls.length];
+  LW.pin = { l, ids: l ? [l.a, l.b] : [id] }; wallWhy.textContent = '';
+  const add = (cls, t) => { const e = document.createElement('div'); e.className = cls; e.textContent = t; wallWhy.appendChild(e); };
+  add('t', LW.pin.ids.map(i => `${ITEMS[i].who}의 ${ITEMS[i].name}`).join('  ×  '));
+  add('d', l ? l.why || '이유 작성 예정' : '아직 엮인 물건이 없습니다');
+  if (ls.length > 1) add('n', `${ls.indexOf(l) + 1} / ${ls.length} · 한 번 더 누르면 다음 짝`);
+  updateStatus();
+}
+function clickWall() {        // 물건 → 짝과 이유, 빈 곳 → 고르기 취소, 아무것도 안 고른 채 빈 곳 → 돌아가기
+  if (LW.hover) pinLink(LW.hover); else if (LW.pin) pinLink(null); else exitAerial();
 }
 // 벽을 한눈에 볼 때: 마우스 움직임으로 화면 안의 커서를 움직임
 document.addEventListener('mousemove', e => {
   if (!controls.isLocked || aerial?.board !== 'link' || busy() || Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return;
   LW.cur.x = Math.max(0, Math.min(innerWidth, LW.cur.x + e.movementX)); LW.cur.y = Math.max(0, Math.min(innerHeight, LW.cur.y + e.movementY));
 });
-function updateLinkWall() {   // 매 프레임: 커서가 가리키는 물건·선 찾기
-  const over = aerial?.board === 'link' && !busy() && controls.isLocked;
+function nearItem() {         // 커서에서 가장 가까운 물건. 정확히 맞추지 않아도 근처면 잡히고, 잡힌 물건은 조금 벗어나도 유지
+  const H = WALL.h / 2, d = LW.D, t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * d;   // 화면 좌표 → 벽 좌표(m)
+  const x = (LW.cur.x / innerWidth * 2 - 1) * t * camera.aspect, y = (1 - LW.cur.y / innerHeight * 2) * t; let best = null, bd = 1e9;
+  if (Math.abs(y) > H + 0.5) return null;
+  for (const it of Object.values(ITEMS)) {
+    const dx = Math.abs(x - it.x), dy = Math.abs(y - it.y); if (dx > WALL.pitch * 0.8 || dy > 1.5) continue;
+    const q = dx - (it.id === LW.hover ? 0.12 : 0); if (q < bd) { bd = q; best = it.id; }
+  }
+  return best;
+}
+function updateLinkWall() {   // 매 프레임: 커서 근처 물건 찾기 + 고른 짝을 앞으로
+  const inBoard = aerial?.board === 'link', over = inBoard && !busy() && controls.isLocked;
   wallCur.style.display = over ? 'block' : 'none'; $('cross').style.visibility = aerial?.board ? 'hidden' : '';
-  if (over) {
-    wallCur.style.transform = `translate(${LW.cur.x}px,${LW.cur.y}px)`;
-    ray.setFromCamera(new THREE.Vector2(LW.cur.x / innerWidth * 2 - 1, 1 - LW.cur.y / innerHeight * 2), camera);
-    setLinkHover(ray.intersectObjects(LW.picks, false)[0]?.object.userData.link || null);
-  } else if (aerial || busy() || modalOpen || !controls.isLocked) { if (!LW.test) setLinkHover(null); }
+  LW.hover = over ? nearItem() : null;
+  if (over) wallCur.style.transform = `translate(${LW.cur.x}px,${LW.cur.y}px)`;
+  wallCur.classList.toggle('on', !!LW.hover);
+  const pin = inBoard ? LW.pin : null; wallWhy.style.display = pin && !busy() ? 'block' : 'none';
+  if (!LW.veil) return;
+  const vm = LW.veil.material; vm.opacity += ((pin ? 0.8 : 0) - vm.opacity) * 0.16; LW.veil.visible = vm.opacity > 0.01;
+  for (const id in LW.items) {   // 앞으로 나와도 화면에서 같은 자리에 보이도록 거리만큼 좌표를 줄임
+    const h = LW.items[id], it = ITEMS[id], z = pin?.ids.includes(id) ? 1.8 : 0.3; if (Math.abs(h.position.z - z) > 0.002) h.position.z += (z - h.position.z) * 0.16; else h.position.z = z;
+    const k = LW.D ? 1 - (h.position.z - 0.3) / LW.D : 1; h.position.x = it.x * k; h.position.y = it.y * k;
+    LW.marks[id].visible = id === LW.hover && !pin?.ids.includes(id); LW.marks[id].renderOrder = 6; LW.marks[id].material.depthTest = false;
+  }
 }
 // 받침대 위 물건 클릭 → 항공(위에서 내려다보기) 시점. 눈에 안 보이는 큰 클릭 영역을 줄 전체에 둠
 for (const p of CONFIG.hall.panels) {
@@ -742,16 +748,16 @@ function enterAerial(sh) {
   tween(0.9, q => { const e = q * q * (3 - 2 * q); camera.position.lerpVectors(from.p, c, e); camera.rotation.set(from.rx + (-Math.PI / 2 - from.rx) * e, from.ry + dy * e, 0); });
 }
 // 뒤 벽(잇기 벽) · 천장(TYME 글자) 조망: 가운데 받침대·검은 벽은 잠시 숨기고, 글자 전체가 화면에 들어오는 거리까지 물러남
-function enterBoard(which) {
+function enterBoard(which, item) {
   if (aerial || busy()) return;
   const up = which === 'tyme', t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), d = Math.max(9.6 / (t * camera.aspect), (up ? 3.6 : 4.6) / t) + 0.4;   // 가로 19.2m 와 위아래가 다 보이게
   const c = up ? new THREE.Vector3(0, Math.max(0.3, HUB_H - d), 0) : new THREE.Vector3(0, 5, -10 + T / 2 + d), from = { p: camera.position.clone(), rx: camera.rotation.x, ry: camera.rotation.y };
   const dy = Math.atan2(Math.sin(-from.ry), Math.cos(-from.ry)), rx = up ? Math.PI / 2 : 0;
-  aerial = { from, board: which }; updateStatus(); hubG.visible = false; LW.cur.x = innerWidth / 2; LW.cur.y = innerHeight / 2;
+  aerial = { from, board: which }; LW.D = d; pinLink(item || null); hubG.visible = false; LW.cur.x = innerWidth / 2; LW.cur.y = innerHeight * 0.63;   // 가운데 글을 가리지 않게
   tween(0.9, q => { const e = q * q * (3 - 2 * q); camera.position.lerpVectors(from.p, c, e); camera.rotation.set(from.rx + (rx - from.rx) * e, from.ry + dy * e, 0); });
 }
 function exitAerial() {
-  if (!aerial || busy()) return; const { from } = aerial; const a0 = camera.position.clone(), rx0 = camera.rotation.x, ry0 = camera.rotation.y;
+  if (!aerial || busy()) return; if (LW.pin) pinLink(null); const { from } = aerial; const a0 = camera.position.clone(), rx0 = camera.rotation.x, ry0 = camera.rotation.y;
   let dy = from.ry - ry0; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
   tween(0.8, q => { const e = q * q * (3 - 2 * q); camera.position.lerpVectors(a0, from.p, e); camera.rotation.set(rx0 + (from.rx - rx0) * e, ry0 + dy * e, 0); }, () => { hubG.visible = true; aerial = null; updateStatus(); });
 }
@@ -843,10 +849,9 @@ sign('D', '#b4b6be', 9.78, 4.45, 5, -Math.PI / 2);
   registerPick(p, 'work', { img: '', title: t.title, text: [t.sub, ...t.lines].join('\n\n') });
 });
 
-// 작품 지침 벽: 로비 입구 왼편(남쪽 벽). 북서울미술관에서 본 지침 벽처럼 회색 판에 무지개색 글씨
+// 작품 지침 벽: 로비 입구 왼편(남쪽 벽). 북서울미술관에서 본 지침 벽처럼 무지개색 글씨 (배경판 없이 벽에 바로)
 if (CONFIG.hall.guide) {
   const G = CONFIG.hall.guide, W = 5.4, H = 4.0, PPM = 260, c = document.createElement('canvas'); c.width = W * PPM; c.height = H * PPM; const g = c.getContext('2d');
-  const bg = g.createRadialGradient(c.width / 2, c.height * 0.55, 60, c.width / 2, c.height * 0.55, c.width * 0.68); bg.addColorStop(0, '#45474d'); bg.addColorStop(1, '#1d1e22'); g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
   g.textBaseline = 'alphabetic'; g.textAlign = 'left';
   let fs = 66; g.font = `700 ${fs}px ${FONT}`; while (g.measureText(G.title).width > c.width - 120) g.font = `700 ${--fs}px ${FONT}`;
   const tw = g.measureText(G.title).width, x0 = (c.width - tw) / 2, gr = g.createLinearGradient(x0, 0, x0 + tw, 0); G.colors.forEach((q, i) => gr.addColorStop(i / (G.colors.length - 1), q));
@@ -858,8 +863,8 @@ if (CONFIG.hall.guide) {
     g.fillStyle = '#e4e1d8'; g.font = `400 27px ${FONT}`; g.fillText(en, 200, y + 40); y += 112;
   });
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = MAXANISO;
-  const z = 10 - T / 2; box(6, 0.55 + H / 2, z - 0.04, W, H, 0.08, std(0x1d1e22));
-  const p = basicPlane(W, H, tex, { side: THREE.FrontSide }); p.position.set(6, 0.55 + H / 2, z - 0.09); p.rotation.y = Math.PI; world.add(p);
+  const z = 10 - T / 2, GX = 5.2;   // 입구(폭 4m) 바로 옆
+  const p = basicPlane(W, H, tex, { transparent: true, side: THREE.FrontSide }); p.position.set(GX, 0.55 + H / 2, z - 0.02); p.rotation.y = Math.PI; world.add(p);
   registerPick(p, 'work', { img: '', title: G.title, text: [G.titleEn, ...G.steps.map(q => q.join('\n'))].join('\n\n') });
 }
 
@@ -1655,7 +1660,11 @@ function toIntent() {          // 마지막 사진 다음: 기획의도 벽 앞�
 }
 function enterHall() {           // 기획의도 공간을 지나 홀(본 전시장)로 천천히 이동
   mode = 'busy'; try { controls.lock(); } catch (e) { }
-  moveTo(7.4, 3.6, () => { mode = 'free'; updateStatus(); }); updateStatus();
+  moveTo(5.85, 3.8, () => {       // 받침대 앞까지 들어온 뒤 천천히 뒤돌아, 입구 양옆 벽의 글(작품 지침 · 우리의 무지개)을 마주 봄
+    tween(1.7, p => { camera.rotation.set(0.05 * ease(p), Math.PI * ease(p), 0); }, () => {
+      mode = 'free'; setStatus('양옆 벽의 글을 읽은 뒤, 뒤로 돌면 중앙홀 전시가 이어집니다'); setTimeout(() => { if (!aerial) updateStatus(); }, 8000);
+    });
+  }); updateStatus();
 }
 function retreat() {            // 복도에서 한 장 뒤로
   if (busy()) return;
@@ -1696,6 +1705,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyI' && !e.repeat && !modalOpen && started && camera.position.z > 16.2) { goIntent(); return;
   }
   if ((e.code === 'KeyW' || e.code === 'ArrowUp') && !e.repeat && !modalOpen && (mode === 'wall' || mode === 'cave' || mode === 'last' || mode === 'intent')) advance();
+  if ((e.code === 'KeyS' || e.code === 'ArrowDown') && !e.repeat && !modalOpen && aerial?.board === 'link') return exitAerial();
   if ((e.code === 'KeyS' || e.code === 'ArrowDown') && !e.repeat && !modalOpen && cursorPhase()) retreat();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -1758,7 +1768,7 @@ document.addEventListener('click', e => {
     return;
   }
   if (!controls.isLocked) return;
-  if (aerial) return exitAerial();
+  if (aerial) return aerial.board === 'link' ? busy() ? undefined : clickWall() : exitAerial();
   if (modalOpen) return closeModal();
   if (busy()) return;
   const h = pick(); const kind = h && h.object.userData.kind;
@@ -1766,7 +1776,7 @@ document.addEventListener('click', e => {
   if (kind === 'intent') return camera.position.z > PART_Z ? enterHall() : undefined;   // 기획의도 벽: 넘어가서 중앙홀로
   if (kind === 'shelf') return enterAerial(h.object.userData.shelf);
   if (kind === 'board') return enterBoard(h.object.userData.board);
-  if (kind === 'link') return enterBoard('link');
+  if (kind === 'link') return enterBoard('link', h.object.userData.link.item);
   if (kind === 'video') { const vv = h.object.userData.video; if (roomBVideo && vv === roomBVideo.v) return roomBVideo.toggle(); const c = clips.get(vv); if (c && !c.ready) { c.want = !c.want; return; } if (vv.paused) { vv.volume = soundOn ? Math.min(1, SET.vol / 50) : 0; vv.play().catch(() => { }); } else vv.pause(); return; }
   if (kind === 'hall' || kind === 'work') return openModal(modalData[h.object.userData.pid]);
   if (kind === 'floor' && mode === 'free') return dashTo(h.point);
@@ -1777,7 +1787,7 @@ $('modal').addEventListener('click', closeModal);
 function setStatus(t) { $('status').textContent = t; }
 function updateStatus() {
   const t = { wall: '클릭하면 시작합니다', cave: '클릭 · W · 휠↓ : 앞으로 · S · 휠↑ : 뒤로 · 마우스 끌기 : 둘러보기 · 왼쪽 위 버튼 : 기획의도',
-    last: '클릭 · W : 기획의도 보러 가기', intent: '클릭 · W : 앞으로 걸어 들어가 본 전시장으로', free: aerial?.board === 'link' ? '마우스를 물건이나 선 위로 · 클릭 : 돌아가기' : 'W A S D 이동 · Shift 달리기 · M 지도 · O 설정 · 클릭 : 확대 · ESC 일시정지' }[mode] || '';
+    last: '클릭 · W : 기획의도 보러 가기', intent: '클릭 · W : 앞으로 걸어 들어가 본 전시장으로', free: aerial?.board === 'link' ? LW.pin ? '다른 물건 클릭 : 다음 짝 보기 · 빈 곳 클릭 : 전체 보기 · S : 돌아가기' : '물건 클릭 : 짝과 엮인 이유 보기 · 빈 곳 클릭 또는 S : 돌아가기' : 'W A S D 이동 · Shift 달리기 · M 지도 · O 설정 · 클릭 : 확대 · ESC 일시정지' }[mode] || '';
   setStatus(t);
 }
 let hintTick = 0, mapTick = 0;
@@ -1787,11 +1797,10 @@ function updateHint(dt) {
   if (aerial && !busy() && controls.isLocked) txt = aerial.board === 'link' ? '' : '클릭: 돌아가기';
   else if (!busy() && !modalOpen && controls.isLocked) {
     const h = pick(); const k = h && h.object.userData.kind;
-    setLinkHover(k === 'link' ? h.object.userData.link : null);
     if (k === 'hall' || k === 'work') txt = '클릭: 확대';
     else if (k === 'intent') txt = camera.position.z > PART_Z ? '클릭: 중앙홀로' : '';
     else if (k === 'board') txt = '클릭: 한눈에 보기';
-    else if (k === 'link') txt = '';
+    else if (k === 'link') txt = '클릭: 엮인 이유 보기';
     else if (k === 'video') txt = h.object.userData.video.paused ? '클릭: 재생' : '클릭: 일시정지';
     else if (k === 'shelf') txt = '클릭: 위에서 내려다보기';
     else if (k === 'floor' && mode === 'free') txt = '클릭: 여기로 이동';
@@ -1850,7 +1859,7 @@ controls.addEventListener('lock', () => {
   updateStatus();
 });
 controls.addEventListener('unlock', () => {
-  if (aerial) { anims.length = 0; camera.position.copy(aerial.from.p); camera.rotation.set(aerial.from.rx, aerial.from.ry, 0); hubG.visible = true; aerial = null; }
+  if (aerial) { LW.pin = null; anims.length = 0; camera.position.copy(aerial.from.p); camera.rotation.set(aerial.from.rx, aerial.from.ry, 0); hubG.visible = true; aerial = null; }
   if (menuOpen || settingsOpen) return;
   $('cross').style.display = 'none';
   if (mode !== 'free') return;
@@ -2144,7 +2153,7 @@ if (DEBUG_CAM) {
   if (qs.get('wallup')) world.remove(startWall);
   if (qs.get('map')) { $('map-btn').style.display = 'flex'; if (qs.get('map') === 'big') { $('map').classList.add('big'); } }
 }
-window.__museum = { camera, scene, advance, step, enterAerial: sh => enterAerial(sh), exitAerial: () => exitAerial(), enterBoard: w => enterBoard(w), hover: h => { LW.test = !!h; setLinkHover(h); }, boardItems, bgm, hangItem, render: () => renderer.render(scene, camera), get mode() { return mode; }, get caveK() { return caveK; } };   // 점검용
+window.__museum = { camera, scene, advance, step, enterAerial: sh => enterAerial(sh), exitAerial: () => exitAerial(), enterBoard: w => enterBoard(w), LW, boardItems, bgm, hangItem, render: () => renderer.render(scene, camera), get mode() { return mode; }, get caveK() { return caveK; } };   // 점검용
 loop();
 // 모든 텍스처가 읽힌 뒤 표시(스크린샷 검증용)
 setTimeout(() => { document.title = 'ready'; }, 2500);

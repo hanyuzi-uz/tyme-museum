@@ -105,10 +105,12 @@ body.is-mobile #overlay { display: none; }
 #overlay .cl kbd i { position: absolute; right: 4px; bottom: 5px; font: 700 11px/1 sans-serif; font-style: normal; color: #b4b5be; }
 
 /* 물건 잇기 벽: 태그·이유 말풍선과 조망용 커서 */
-#wall-tip { position: fixed; z-index: 12; display: none; max-width: min(420px, 80vw); padding: 14px 18px; background: rgba(18,18,21,.94); border: 1px solid #3a3a40; border-radius: 12px; pointer-events: none; word-break: keep-all; overflow-wrap: anywhere; }
-#wall-tip .t { font-size: 16px; font-weight: 700; color: #f1efe9; margin-bottom: 6px; }
-#wall-tip .d { font-size: 15px; line-height: 1.6; color: #cfccc4; white-space: pre-wrap; }
-#wall-cursor { position: fixed; left: -9px; top: -9px; width: 14px; height: 14px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 6px #000; z-index: 11; display: none; pointer-events: none; }
+#wall-why { position: fixed; z-index: 10; left: 50%; top: 50%; transform: translate(-50%,-50%); display: none; width: min(680px, 86vw); padding: 22px 28px; text-align: center; background: #0a0a0c; pointer-events: none; word-break: keep-all; overflow-wrap: anywhere; }
+#wall-why .t { font-size: 18px; font-weight: 700; color: #cfccc4; margin-bottom: 14px; }
+#wall-why .d { font-size: 26px; font-weight: 700; line-height: 1.6; color: #fff; }
+#wall-why .n { margin-top: 12px; font-size: 15px; color: #b9b5aa; }
+#wall-cursor { position: fixed; left: -13px; top: -13px; width: 22px; height: 22px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 6px #000; z-index: 11; display: none; pointer-events: none; }
 
 /* 확대창 아래 '클릭하면 닫힙니다' */
 #modal-box .small { margin-top: 6px; font-size: 17px; font-weight: 700; color: #e4e1d8; }
+#wall-cursor.on { background: rgba(255,255,255,.45); }
