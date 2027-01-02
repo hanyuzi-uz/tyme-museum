@@ -155,5 +155,12 @@ export const CONFIG = {
     { keys: ['O'],                    text: '설정 (밝기 · 음량)' },
     { keys: ['Esc'],                  text: '일시정지' },
   ],
+  // 휴대폰·태블릿에서 보이는 조작 안내
+  mobileControls: [
+    { keys: ['화면 터치'],            text: '다음 사진 · 그 자리로 이동' },
+    { keys: ['좌우로 밀기'],          text: '둘러보기' },
+    { keys: ['작품 터치'],            text: '크게 보기 · 영상 재생' },
+    { keys: ['지도 버튼'],            text: '원하는 곳으로 바로 이동' },
+  ],
 
 };

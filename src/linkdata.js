@@ -7,7 +7,8 @@ export const CORNERS = { TL: '박민호', TR: '권은영', BL: '장태원', BR: 
 
 export const COLOR_NAMES = ['빨강', '주황', '노랑', '초록', '파랑', '남색', '보라', '분홍', '무채색'];
 export const COLOR_HEX = ['#e5484d', '#f08c3a', '#ecc94b', '#4fae5a', '#4a94e6', '#4a5fd0', '#9a63d8', '#ee7fb4', '#b9bbc2'];
-export const LINE_COLORS = ['#e0648c', '#e8925a', '#e3c65b', '#5fb98a', '#5fa8e0', '#8b83e6', '#d9d5c9'];   // 선 색 고르기
+export const MEMBER_COLORS = { '권은영': '#ff5a5f', '박민호': '#4da3ff', '한유지': '#3ddc84', '장태원': '#ffd23f' };   // 팀원별 선 색
+export const LINE_COLORS = Object.values(MEMBER_COLORS);   // 편집 화면의 선 색 고르기
 
 // [파일 이름(= 고유 번호), 보이는 이름, 색 번호] — 사진 속 놓인 순서 그대로
 const RAW = {
@@ -22,7 +23,7 @@ export const WALL = { w: 19.4, h: 9.4, rowY: 3.05, nameY: 4.05, cx: 4.85, pitch:
 export const LABELS = [], ITEMS = {};
 for (const [k, who] of Object.entries(CORNERS)) {
   const sx = k[1] === 'L' ? -1 : 1, sy = k[0] === 'T' ? 1 : -1, list = RAW[who];
-  LABELS.push({ who, x: sx * WALL.cx, y: sy * WALL.nameY });
+  LABELS.push({ who, color: MEMBER_COLORS[who], x: sx * WALL.cx, y: sy * WALL.nameY });
   list.forEach(([id, name, c], i) => { ITEMS[id] = { id, name, c, who, x: sx * WALL.cx + (i - (list.length - 1) / 2) * WALL.pitch, y: sy * WALL.rowY, row: sy }; });
 }
 
