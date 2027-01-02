@@ -1922,8 +1922,10 @@ function updateStatus() {
   setStatus(t);
 }
 let hintTick = 0, mapTick = 0;
+const HINT_STAY = 2.5;   // 영상 재생 중 화면을 가만히 두면 안내 문구가 사라지기까지의 시간(초)
+let hintStill = 0, hintTxt = ''; const hintQ = new THREE.Quaternion(), hintP = new THREE.Vector3();
 function updateHint(dt) {
-  if (IS_MOBILE) return; hintTick += dt; if (hintTick < 0.1) return; hintTick = 0;
+  if (IS_MOBILE) return; hintTick += dt; if (hintTick < 0.1) return; const gap = hintTick; hintTick = 0;
   let txt = '';
   if (aerial && !busy() && controls.isLocked) txt = aerial.board === 'link' ? '' : '클릭: 돌아가기';
   else if (!busy() && !modalOpen && controls.isLocked) {
@@ -1936,7 +1938,12 @@ function updateHint(dt) {
     else if (k === 'shelf') txt = '클릭: 위에서 내려다보기';
     else if (k === 'floor' && mode === 'free') txt = '클릭: 여기로 이동';
   }
-  $('hint').textContent = txt; $('hint').style.opacity = txt ? 1 : 0;
+  // 영상을 보는 중: 시점·위치가 그대로면 문구를 숨기고, 움직이거나 멈추면 다시 보임
+  const still = camera.quaternion.angleTo(hintQ) < 0.003 && camera.position.distanceTo(hintP) < 0.01;
+  hintQ.copy(camera.quaternion); hintP.copy(camera.position);
+  hintStill = still && txt === hintTxt ? hintStill + gap : 0; hintTxt = txt;
+  const hide = hintStill >= HINT_STAY && txt !== '클릭: 재생' && controls.isLocked && videos.some(q => !q.v.paused);
+  if (txt) $('hint').textContent = txt; $('hint').style.opacity = txt && !hide ? 1 : 0; $('status').style.opacity = hide ? 0 : 1;
 }
 
 // 입장 화면
