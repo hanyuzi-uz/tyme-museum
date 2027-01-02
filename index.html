@@ -3,9 +3,23 @@
 <head>
 <meta charset="utf-8">
 <title>TYME-lapse</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>
+// 카카오톡 안에서 열리면 바깥 브라우저로 넘김: 안드로이드 = 크롬(없으면 기본 브라우저), 아이폰 = 기본 브라우저(보통 사파리)
+window.inKakao = /KAKAOTALK/i.test(navigator.userAgent);
+window.openOutside = function () {
+  var url = location.href.split('#')[0], ext = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url);
+  if (!/Android/i.test(navigator.userAgent)) { location.href = ext; return; }
+  location.href = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=' + location.protocol.replace(':', '') + ';package=com.android.chrome;end';
+  setTimeout(function () { if (!document.hidden) location.href = ext; }, 1500);
+};
+if (window.inKakao) window.openOutside();
+</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20270102a">
+<link rel="stylesheet" href="style.css?v=20270102b">
 <script type="importmap">
 { "imports": { "three": "./lib/three.module.js", "three/addons/": "./lib/addons/" } }
 </script>
@@ -38,6 +52,7 @@
 
 <div id="ctx"><div id="ctx-box"><div id="ctx-title">위치 이동</div><div id="ctx-list"></div><div class="small">바깥을 클릭하거나 우클릭하면 닫힙니다</div></div></div>
 
+<button id="full-btn" type="button" aria-label="전체 화면"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#e8e6e1" stroke-width="1.8"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
 <button id="back-btn" type="button"></button>
 <div id="rotate">휴대폰을 가로로 돌리면 더 크게 볼 수 있습니다</div>
 
@@ -50,6 +65,20 @@
   </div>
 </div>
 
-<script type="module" src="src/main.js?v=20270102a"></script>
+<div id="kakao" hidden>
+  <h1>TYME-lapse</h1>
+  <p>바깥 브라우저에서 더 크게 볼 수 있습니다</p>
+  <button type="button" id="kakao-out">브라우저로 열기</button>
+  <button type="button" id="kakao-stay">여기서 그냥 보기</button>
+</div>
+
+<script type="module">
+const start = () => import('./src/main.js?v=20270102b'), k = document.getElementById('kakao');
+if (window.inKakao) {   // 카카오톡 안에서는 무거운 전시를 미리 불러오지 않음
+  k.hidden = false;
+  document.getElementById('kakao-out').onclick = window.openOutside;
+  document.getElementById('kakao-stay').onclick = e => { e.stopPropagation(); k.hidden = true; start(); };
+} else start();
+</script>
 </body>
 </html>
