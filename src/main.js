@@ -39,12 +39,14 @@ document.addEventListener('mousemove', e => {
 });
 const MAXANISO = renderer.capabilities.getMaxAnisotropy();
 
-addEventListener('resize', () => {
+function fitView() {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight); FOV = fovNow();
   if (!window.__museum) { camera.fov = FOV; camera.updateProjectionMatrix(); return; }   // 아직 불러오는 중
-  if (busy()) return; if (aerial?.board === 'link') fitBoard(); else if (aerial?.screen) { const s = screenPose(aerial.screen, aerial.room); camera.position.copy(s.p); setFov(s.fov); } else setFov(FOV);
-});
+  if (busy()) { setTimeout(fitView, 250); return; }   // 이동 중이면 끝난 뒤에 맞춤
+  if (aerial?.board === 'link') fitBoard(); else if (aerial?.screen) { const s = screenPose(aerial.screen, aerial.room); camera.position.copy(s.p); setFov(s.fov); } else setFov(FOV);
+}
+addEventListener('resize', fitView);
 
 // ---------------------------------------------------------------- 치수(m)
 const T = 0.3;                         // 벽 두께
@@ -1823,7 +1825,7 @@ addEventListener('wheel', e => {
 // 휴대폰: 밀면 둘러보기 (옆으로 밀기 시작하면 위아래는 흔들리지 않음), 짧게 터치하면 이동·감상
 let swipe = null, swiped = false;
 if (IS_MOBILE) {
-  const UI = 'button, #map, #ctx, #overlay, #modal, #settings';
+  const UI = 'button, #map, #ctx, #overlay, #modal, #settings, #bar-tip';
   document.addEventListener('pointerdown', e => {
     if (!e.isPrimary) { swiped = true; return; }   // 두 손가락은 터치로 치지 않음
     swiped = false; swipe = e.target.closest?.(UI) ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, tilt: false };
@@ -1835,7 +1837,7 @@ if (IS_MOBILE) {
     if (!swiped) swipe.tilt = Math.abs(e.clientY - swipe.y0) > Math.abs(e.clientX - swipe.x0);
     const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y; swipe.x = e.clientX; swipe.y = e.clientY; swiped = true;
     if (!started || modalOpen || menuOpen || settingsOpen || aerial || busy()) return;
-    const y = camera.rotation.y + dx * 0.0045; camera.rotation.y = mode === 'free' ? y : Math.max(-1.3, Math.min(1.3, y));
+    if (mode === 'free') camera.rotation.y += dx * 0.0045;   // 복도에서는 좌우를 고정
     if (swipe.tilt) camera.rotation.x = Math.max(-0.6, Math.min(mode === 'free' ? 1.05 : 0.55, camera.rotation.x + dy * 0.0015));   // 위아래는 좌우(0.0045)의 1/3 민감도
   });
   for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => { swipe = null; });
@@ -1880,7 +1882,7 @@ function toggleVideo(vv) {
   if (roomBVideo && vv === roomBVideo.v) return roomBVideo.toggle(); const c = clips.get(vv); if (c && !c.ready) { c.want = !c.want; return; } if (vv.paused) { vv.volume = soundOn ? Math.min(1, SET.vol / 50) : 0; vv.play().catch(() => { }); } else vv.pause();
 }
 document.addEventListener('click', e => {
-  if (e.target.closest && e.target.closest('#go-intent, #map, #map-btn, #ctx, #overlay, #modal, #settings, #back-btn, #full-btn')) return;   // 버튼류는 각자 처리
+  if (e.target.closest && e.target.closest('#go-intent, #map, #map-btn, #ctx, #overlay, #modal, #settings, #back-btn, #full-btn, #bar-tip')) return;   // 버튼류는 각자 처리
   if (IS_MOBILE && swiped) { swiped = false; return; }
   if (cursorPhase()) {                         // 복도: 어디를 눌러도 다음으로
     if (dragMoved) { dragMoved = false; return; }
@@ -1915,7 +1917,7 @@ $('modal').addEventListener('click', closeModal);
 
 function setStatus(t) { $('status').textContent = t; }
 function updateStatus() {
-  if (IS_MOBILE) return setStatus({ wall: '터치하면 시작합니다', cave: '터치 : 다음 사진 · 밀기 : 둘러보기', last: '터치 : 기획의도 보러 가기', intent: '터치 : 본 전시장으로',
+  if (IS_MOBILE) return setStatus({ wall: '터치하면 시작합니다', cave: '터치 : 다음 사진', last: '터치 : 기획의도 보러 가기', intent: '터치 : 본 전시장으로',
     free: aerial?.board === 'link' ? LW.pin ? '빈 곳 터치 : 전체 보기' : '' : '바닥 터치 : 이동 · 밀기 : 둘러보기 · 작품 터치 : 감상' }[mode] || '');
   const t = { wall: '클릭하면 시작합니다', cave: '클릭 · W · 휠↓ : 앞으로 · S · 휠↑ : 뒤로 · 마우스 끌기 : 둘러보기 · 왼쪽 위 버튼 : 기획의도',
     last: '클릭 · W : 기획의도 보러 가기', intent: '클릭 · W : 앞으로 걸어 들어가 본 전시장으로', free: aerial?.board === 'link' ? LW.pin ? '다른 물건이나 선 클릭 : 다른 짝 보기 · 빈 곳 클릭 : 전체 보기 · S : 돌아가기' : '선에 마우스 올리기 : 이은 이유 · 물건 클릭 : 짝 보기 · 빈 곳 클릭 또는 S : 돌아가기' : 'W A S D 이동 · Shift 달리기 · M 지도 · O 설정 · 클릭 : 확대 · ESC 일시정지' }[mode] || '';
@@ -1953,7 +1955,7 @@ if (IS_MOBILE) { $('ov-note').textContent = '소리가 나옵니다 · 가로 �
 let started = false;
 function startGame() {
   started = true; mode = 'wall'; camera.position.set(0, EYE, START_Z); camera.rotation.set(0, 0, 0);
-  $('overlay').style.display = 'none'; $('status').style.display = 'block'; $('map-btn').style.display = 'flex'; updateStatus();
+  $('overlay').style.display = 'none'; $('status').style.display = 'block'; $('map-btn').style.display = 'flex'; updateStatus(); setTimeout(checkBar, 300);
 }
 // 일시정지(계속하기) 화면: 어떤 마우스 버튼·키를 눌러도 바로 이어서 관람
 const pauseShown = () => started && $('overlay').style.display === 'flex';
@@ -1984,13 +1986,31 @@ function tearTicket() {
   tearSound(); b.classList.add('tear');
   setTimeout(() => { b.classList.remove('tear'); if (!started) ov.classList.add('help'); }, TEAR_MS);   // 조작 안내 화면으로
 }
-// 휴대폰: 입장할 때 주소창을 숨기고 가로 전체 화면으로 (아이폰 사파리는 지원하지 않아 그대로 보임)
+// 휴대폰: 입장할 때 주소창을 숨기고 가로 전체 화면으로 (아이폰은 아래 barTip)
 const canFull = IS_MOBILE && !!document.documentElement.requestFullscreen;
 function goFull() {
   if (!canFull || document.fullscreenElement) return;
   document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => { });
 }
 $('full-btn').addEventListener('click', e => { e.stopPropagation(); goFull(); });
+addEventListener('click', () => { if (started) goFull(); }, true);   // 전체 화면이 풀렸으면 다음 터치 때 다시 켬
+// 아이폰: 웹페이지가 주소창을 직접 숨길 수 없으므로, 화면을 위로 한 번 밀면 사파리가 스스로 접는 동작을 이용
+const barTip = { on: false, skip: !IS_MOBILE || canFull || navigator.standalone === true || !/iPhone|iPod/.test(navigator.userAgent), probe: null };
+const barShown = () => barTip.probe.offsetHeight - innerHeight > 8;   // 주소창이 접혔을 때의 높이(100lvh)와 비교
+function showBarTip(on) { barTip.on = on; document.documentElement.classList.toggle('bar-tip', on); }
+function checkBar() {
+  if (barTip.skip || !started) return;
+  if (barTip.on ? !barShown() : barShown() && !modalOpen && !menuOpen && !settingsOpen) showBarTip(!barTip.on);
+}
+if (!barTip.skip) {
+  document.documentElement.classList.add('ios-bar');
+  barTip.probe = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'bar-probe' }));
+  const skip = () => { barTip.skip = true; showBarTip(false); };
+  $('bar-skip').addEventListener('click', e => { e.stopPropagation(); skip(); });
+  let late = 0;
+  addEventListener('scroll', () => { checkBar(); clearTimeout(late); if (barTip.on && scrollY > 40) late = setTimeout(() => { checkBar(); if (barTip.on) skip(); }, 1500); });   // 밀었는데도 접히지 않는 기기에서는 안내를 거둠
+  addEventListener('resize', () => setTimeout(checkBar, 400));   // 가로·세로로 돌리면 주소창이 다시 나올 수 있음
+}
 setTimeout(warmAudio, 0);
 $('enter').addEventListener('pointerdown', e => { if (e.button === 0 && e.pointerType === 'mouse' && !started && !$('enter').classList.contains('wait')) { tearHold = true; tearTicket(); } });
 addEventListener('pointerup', () => setTimeout(() => { tearHold = false; }, 50));
@@ -2011,7 +2031,7 @@ addEventListener('keydown', e => {   // … 또는 아무 키 (새로고침 같�
 controls.addEventListener('lock', () => {
   $('overlay').style.display = 'none'; $('cross').style.display = 'block'; $('status').style.display = 'block'; $('map-btn').style.display = 'flex';
   if (!started) startGame();
-  updateStatus();
+  updateStatus(); setTimeout(checkBar, 300);
 });
 controls.addEventListener('unlock', () => {
   if (aerial) { LW.pin = null; anims.length = 0; setFov(FOV); camera.position.copy(aerial.from.p); camera.rotation.set(aerial.from.rx, aerial.from.ry, 0); hubG.visible = true; aerial = null; }
