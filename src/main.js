@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CONFIG } from './config.js?v=20270102a';
+import { CONFIG } from './config.js?v=20270102c';
 import { WALL, ITEMS, LABELS, COLOR_NAMES, COLOR_HEX, curve, loadLinks } from './linkdata.js?v=20270102a';
 
 
@@ -43,7 +43,7 @@ addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight); FOV = fovNow();
   if (!window.__museum) { camera.fov = FOV; camera.updateProjectionMatrix(); return; }   // 아직 불러오는 중
-  if (busy()) return; if (aerial?.board === 'link') fitBoard(); else setFov(FOV);
+  if (busy()) return; if (aerial?.board === 'link') fitBoard(); else if (aerial?.screen) { const s = screenPose(aerial.screen, aerial.room); camera.position.copy(s.p); setFov(s.fov); } else setFov(FOV);
 });
 
 // ---------------------------------------------------------------- 치수(m)
@@ -867,7 +867,7 @@ const TREE_B = { x: 23.8, z: -2.1 };   // 나무 위치 (물웅덩이·새가 �
       g.filter = 'blur(6px) brightness(0)'; g.drawImage(t.image, 10, 10, c.width - 20, c.height - 20);
       const sh = new THREE.Mesh(new THREE.PlaneGeometry(wd * 1.04, ht * 1.04), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.5, depthWrite: false, side: THREE.FrontSide }));
       sh.position.set(0.05, ht / 2 - 0.02, -0.07); grp.add(sh);
-      grp.position.set(x, 0, z); grp.rotation.y = Math.atan2(faceX - x, faceZ - z); world.add(grp);
+      grp.position.set(x, 0, z); grp.rotation.y = Math.atan2(faceX - x, faceZ - z); world.add(grp); animCbs.push(() => { grp.visible = !aerial?.screen; });   // 휴대폰에서 영상을 크게 볼 때는 가리지 않게 숨김
       addCollider(x - wd * 0.3, x + wd * 0.3, z - wd * 0.3, z + wd * 0.3);
     });
   }
@@ -1476,7 +1476,8 @@ statementPanel(CONFIG.rooms.B.statement, 5.4, 38, RB.B.x2 - T / 2 - 0.03, 3.5, -
   const loop_ = screen(cfg.works[0].src, 0, 8.2, X0 + 0.03, 2.75, ZC, Math.PI / 2);
   const main_ = screen(cfg.works[1].src, 1, 9.0, XC, 2.8, Z0 + 0.03, 0);
   loop_.v.loop = true;
-  videos.push({ v: loop_.v, room: rc_, muteWhile: main_.v });              // 방에 들어오면 자동 재생
+  if (IS_MOBILE) { loop_.scr.userData.kind = 'video'; loop_.scr.userData.video = loop_.v; pickables.push(loop_.scr); }
+  videos.push({ v: loop_.v, room: rc_, auto: true, muteWhile: main_.v });              // 방에 들어오면 자동 재생
   const ui = new THREE.Group(); ui.position.z = 0.02; main_.g0.add(ui); ui.add(playTex(1.2));
   main_.scr.userData.kind = 'video'; main_.scr.userData.video = main_.v; pickables.push(main_.scr);
   videos.push({ v: main_.v, room: rc_, manual: true, ui });               // 클릭해야 재생
@@ -1819,21 +1820,23 @@ addEventListener('wheel', e => {
   lastWheel = performance.now(); if (e.deltaY > 0) advance(); else retreat();
 }, { passive: true });
 
-// 휴대폰: 좌우로 밀면 둘러보기 (위아래는 고정), 짧게 터치하면 이동·감상
+// 휴대폰: 밀면 둘러보기 (옆으로 밀기 시작하면 위아래는 흔들리지 않음), 짧게 터치하면 이동·감상
 let swipe = null, swiped = false;
 if (IS_MOBILE) {
   const UI = 'button, #map, #ctx, #overlay, #modal, #settings';
   document.addEventListener('pointerdown', e => {
     if (!e.isPrimary) { swiped = true; return; }   // 두 손가락은 터치로 치지 않음
-    swiped = false; swipe = e.target.closest?.(UI) ? null : { id: e.pointerId, x: e.clientX, x0: e.clientX, y0: e.clientY };
+    swiped = false; swipe = e.target.closest?.(UI) ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, tilt: false };
     for (const vr of videos) if (vr.forced && !vr.v.paused) { vr.forced = false; vr.v.muted = false; }   // 소리 없이 시작된 영상은 터치하면 소리를 켬
   });
   document.addEventListener('pointermove', e => {
     if (!swipe || e.pointerId !== swipe.id) return;
     if (!swiped && Math.hypot(e.clientX - swipe.x0, e.clientY - swipe.y0) < 10) return;
-    const dx = e.clientX - swipe.x; swipe.x = e.clientX; swiped = true;
+    if (!swiped) swipe.tilt = Math.abs(e.clientY - swipe.y0) > Math.abs(e.clientX - swipe.x0);
+    const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y; swipe.x = e.clientX; swipe.y = e.clientY; swiped = true;
     if (!started || modalOpen || menuOpen || settingsOpen || aerial || busy()) return;
     const y = camera.rotation.y + dx * 0.0045; camera.rotation.y = mode === 'free' ? y : Math.max(-1.3, Math.min(1.3, y));
+    if (swipe.tilt) camera.rotation.x = Math.max(-0.6, Math.min(mode === 'free' ? 1.05 : 0.55, camera.rotation.x + dy * 0.0015));   // 위아래는 좌우(0.0045)의 1/3 민감도
   });
   for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => { swipe = null; });
   document.addEventListener('visibilitychange', () => { if (document.hidden) for (const el of [roomMusic, ...bgm.map(t => t.el), ...videos.map(q => q.v)]) if (el) el.pause(); });   // 다른 앱으로 나가면 소리도 멈춤
@@ -1873,6 +1876,9 @@ function pick(x = 0, y = 0) {   // 화면 가운데(PC) 또는 터치한 곳(휴
   if (h && camera.position.z > PART_Z && ['hall', 'work', 'shelf', 'board', 'link'].includes(h.object.userData.kind)) return null;   // 기획의도 공간에서는 홀 전시를 누를 수 없음
   return h;
 }
+function toggleVideo(vv) {
+  if (roomBVideo && vv === roomBVideo.v) return roomBVideo.toggle(); const c = clips.get(vv); if (c && !c.ready) { c.want = !c.want; return; } if (vv.paused) { vv.volume = soundOn ? Math.min(1, SET.vol / 50) : 0; vv.play().catch(() => { }); } else vv.pause();
+}
 document.addEventListener('click', e => {
   if (e.target.closest && e.target.closest('#go-intent, #map, #map-btn, #ctx, #overlay, #modal, #settings, #back-btn, #full-btn')) return;   // 버튼류는 각자 처리
   if (IS_MOBILE && swiped) { swiped = false; return; }
@@ -1885,6 +1891,7 @@ document.addEventListener('click', e => {
   }
   if (!controls.isLocked) return;
   if (IS_MOBILE && aerial?.board === 'link' && !busy()) { LW.cur.x = e.clientX; LW.cur.y = e.clientY; updateLinkWall(); }
+  if (aerial?.screen) { const v = aerial.screen.userData.video; if (!busy() && !videos.find(q => q.v === v)?.auto) toggleVideo(v); return; }   // 크게 보는 중: 터치하면 멈춤·재생
   if (aerial) return aerial.board === 'link' ? busy() ? undefined : clickWall() : exitAerial();
   if (modalOpen) return closeModal();
   if (busy()) return;
@@ -1892,14 +1899,14 @@ document.addEventListener('click', e => {
   if (IS_MOBILE && h && mode === 'free') {   // 벽을 터치하거나 방 밖에서 영상을 터치하면 그쪽으로 걸어감
     const rm = kind === 'video' && videos.find(q => q.v === h.object.userData.video)?.room, p = camera.position;
     if (!kind || (rm && !(p.x > rm.x1 && p.x < rm.x2 && p.z > rm.z1 && p.z < rm.z2))) return dashTo(h.point, 1.8);
-    if (rm && h.object.userData.video.paused) faceScreen(h.object);
+    if (rm) { const v = h.object.userData.video, stay = !v.paused || videos.find(q => q.v === v).auto; enterScreen(h.object, rm); if (stay) return; }   // 영상: 크게 보면서 재생
   }
   if (mode === 'wall' || mode === 'last') return advance();
   if (kind === 'intent') return camera.position.z > PART_Z ? enterHall() : undefined;   // 기획의도 벽: 넘어가서 중앙홀로
   if (kind === 'shelf') return enterAerial(h.object.userData.shelf);
   if (kind === 'board') return enterBoard(h.object.userData.board);
   if (kind === 'link') return enterBoard('link', h.object.userData.link.item);
-  if (kind === 'video') { const vv = h.object.userData.video; if (roomBVideo && vv === roomBVideo.v) return roomBVideo.toggle(); const c = clips.get(vv); if (c && !c.ready) { c.want = !c.want; return; } if (vv.paused) { vv.volume = soundOn ? Math.min(1, SET.vol / 50) : 0; vv.play().catch(() => { }); } else vv.pause(); return; }
+  if (kind === 'video') return toggleVideo(h.object.userData.video);
   if (kind === 'hall' || kind === 'work') return openModal(modalData[h.object.userData.pid]);
   if (kind === 'floor' && mode === 'free') return dashTo(h.point);
   if (mode === 'cave') return advance();
@@ -1908,7 +1915,7 @@ $('modal').addEventListener('click', closeModal);
 
 function setStatus(t) { $('status').textContent = t; }
 function updateStatus() {
-  if (IS_MOBILE) return setStatus({ wall: '터치하면 시작합니다', cave: '터치 : 다음 사진 · 좌우로 밀기 : 둘러보기', last: '터치 : 기획의도 보러 가기', intent: '터치 : 본 전시장으로',
+  if (IS_MOBILE) return setStatus({ wall: '터치하면 시작합니다', cave: '터치 : 다음 사진 · 밀기 : 둘러보기', last: '터치 : 기획의도 보러 가기', intent: '터치 : 본 전시장으로',
     free: aerial?.board === 'link' ? LW.pin ? '빈 곳 터치 : 전체 보기' : '' : '바닥 터치 : 이동 · 밀기 : 둘러보기 · 작품 터치 : 감상' }[mode] || '');
   const t = { wall: '클릭하면 시작합니다', cave: '클릭 · W · 휠↓ : 앞으로 · S · 휠↑ : 뒤로 · 마우스 끌기 : 둘러보기 · 왼쪽 위 버튼 : 기획의도',
     last: '클릭 · W : 기획의도 보러 가기', intent: '클릭 · W : 앞으로 걸어 들어가 본 전시장으로', free: aerial?.board === 'link' ? LW.pin ? '다른 물건이나 선 클릭 : 다른 짝 보기 · 빈 곳 클릭 : 전체 보기 · S : 돌아가기' : '선에 마우스 올리기 : 이은 이유 · 물건 클릭 : 짝 보기 · 빈 곳 클릭 또는 S : 돌아가기' : 'W A S D 이동 · Shift 달리기 · M 지도 · O 설정 · 클릭 : 확대 · ESC 일시정지' }[mode] || '';
@@ -2129,14 +2136,16 @@ function blocked(x, z) {
   }
   return false;
 }
-function faceScreen(scr) {      // 휴대폰: 영상을 틀면 화면 전체가 보이는 정면 자리로 옮겨 감 (위아래 시선이 고정되어 있으므로)
-  const c = scr.getWorldPosition(new THREE.Vector3()), n = scr.getWorldDirection(new THREE.Vector3()), { width: w, height: h } = scr.geometry.parameters, t = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-  const want = Math.max((c.y + h / 2 - EYE) / t, w / 2 / (t * camera.aspect)) * 1.08; let d = 0;
-  for (let q = 1.5; q <= want + 0.1; q += 0.1) { if (!blocked(c.x + n.x * q, c.z + n.z * q)) d = q; else if (d) break; }
-  if (!d) return;
-  const f0 = camera.fov, f1 = Math.max(FOV, THREE.MathUtils.radToDeg(Math.atan((c.y + h / 2 - EYE) * 1.06 / d)) * 2);   // 방이 좁아 더 물러날 수 없으면 시야를 조금 넓힘
-  const x0 = camera.position.x, z0 = camera.position.z, r0 = camera.rotation.y, x1 = c.x + n.x * d, z1 = c.z + n.z * d, a = Math.atan2(n.x, n.z) - r0, dr = Math.atan2(Math.sin(a), Math.cos(a));
-  tween(0.7, p => { const e = ease(p); camera.position.x = x0 + (x1 - x0) * e; camera.position.z = z0 + (z1 - z0) * e; camera.rotation.y = r0 + dr * e; setFov(f0 + (f1 - f0) * e); }, () => vel.set(0, 0, 0));
+function screenPose(scr, rm) {  // 휴대폰: 영상이 화면에 거의 꽉 차는 정면 자리 (눈높이도 영상 가운데로)
+  const c = scr.getWorldPosition(new THREE.Vector3()), n = scr.getWorldDirection(new THREE.Vector3()), { width: w, height: h } = scr.geometry.parameters, FILL = 0.94;
+  const t = Math.tan(THREE.MathUtils.degToRad(FOV / 2)), half = Math.max(h / 2, w / 2 / camera.aspect) / FILL;   // 세로 화면이면 가로 폭에 맞춤
+  const room = Math.abs(n.x) > 0.5 ? (n.x > 0 ? rm.x2 - c.x : c.x - rm.x1) : (n.z > 0 ? rm.z2 - c.z : c.z - rm.z1), d = Math.min(half / t, room - 0.6);   // 벽을 넘지 않게, 모자라면 시야를 넓힘
+  return { p: c.addScaledVector(n, d), ry: Math.atan2(n.x, n.z), fov: THREE.MathUtils.radToDeg(Math.atan(half / d)) * 2 };
+}
+function enterScreen(scr, room) {
+  const s = screenPose(scr, room), f0 = camera.fov, from = { p: camera.position.clone(), rx: 0, ry: camera.rotation.y }, rx0 = camera.rotation.x, a = s.ry - from.ry, dr = Math.atan2(Math.sin(a), Math.cos(a));
+  aerial = { from, screen: scr, room }; vel.set(0, 0, 0);
+  tween(0.7, p => { const e = ease(p); camera.position.lerpVectors(from.p, s.p, e); camera.rotation.set(rx0 * (1 - e), from.ry + dr * e, 0); setFov(f0 + (s.fov - f0) * e); }, () => { const q = screenPose(scr, room); camera.position.copy(q.p); setFov(q.fov); });
 }
 function dashTo(pt, gap = 0) {   // 바닥 클릭 → 그 지점으로 슉 이동 (벽·기둥은 통과하지 않음). gap = 그 앞에서 멈출 거리(벽을 터치했을 때)
   const x0 = camera.position.x, z0 = camera.position.z;
@@ -2146,8 +2155,9 @@ function dashTo(pt, gap = 0) {   // 바닥 클릭 → 그 지점으로 슉 이�
   let best = 0;
   for (let t = 0.1; t <= 1.0001; t += 0.1) { const x = x0 + dx * t, z = z0 + dz * t; if (blocked(x, z)) break; best = t; }
   if (best < 0.1) return;
-  const x1 = x0 + dx * best, z1 = z0 + dz * best; stepSound();
-  tween(0.44, p => { const e = ease(p); camera.position.x = x0 + (x1 - x0) * e; camera.position.z = z0 + (z1 - z0) * e; camera.fov = FOV + 4 * Math.sin(p * Math.PI); camera.updateProjectionMatrix(); },
+  const x1 = x0 + dx * best, z1 = z0 + dz * best, rx0 = camera.rotation.x; stepSound();
+  tween(0.44, p => { const e = ease(p); if (IS_MOBILE) camera.rotation.x = rx0 * (1 - e);   // 걸어가면 시선을 다시 정면으로
+    camera.position.x = x0 + (x1 - x0) * e; camera.position.z = z0 + (z1 - z0) * e; camera.fov = FOV + 4 * Math.sin(p * Math.PI); camera.updateProjectionMatrix(); },
     () => { camera.fov = FOV; camera.updateProjectionMatrix(); vel.set(0, 0, 0); });
 }
 function moveFree(dt) {
@@ -2317,10 +2327,9 @@ function step(dt) {
   { const show = started && camera.position.z > 16.2 && !menuOpen && !modalOpen; const b = $('go-intent'); if ((b.style.display === 'block') !== show) b.style.display = show ? 'block' : 'none';
     const sb = $('set-btn'), ss = started && camera.position.z <= 16.2 && !modalOpen; if ((sb.style.display === 'flex') !== ss) sb.style.display = ss ? 'flex' : 'none'; }
   if (IS_MOBILE) {
-    document.body.classList.toggle('at-wall', aerial?.board === 'link');   // 벽을 볼 때는 물건을 가리는 버튼을 숨김
+    document.body.classList.toggle('at-screen', !!aerial?.screen); document.body.classList.toggle('at-wall', aerial?.board === 'link' || !!aerial?.screen);   // 벽을 볼 때는 물건을 가리는 버튼을 숨김
     { const f = canFull && started && !document.fullscreenElement && !modalOpen && !menuOpen ? 'flex' : 'none', fb = $('full-btn'); if (fb.style.display !== f) fb.style.display = f; }
     const t = busy() || modalOpen || menuOpen || settingsOpen ? '' : aerial ? '돌아가기' : (mode === 'cave' && caveK > 0) || mode === 'last' ? '이전 사진' : '', b = $('back-btn'); if (b.textContent !== t) { b.textContent = t; b.style.display = t ? 'block' : 'none'; }
-    if (mode === 'free' && !aerial && !busy() && camera.rotation.x) camera.rotation.x = Math.abs(camera.rotation.x) < 0.001 ? 0 : camera.rotation.x * Math.exp(-6 * dt);   // 위아래 시선은 항상 정면
   }
   mapTick += dt; if (mapTick > 0.07 && window.__drawMe) { mapTick = 0; window.__drawMe(); }
 }

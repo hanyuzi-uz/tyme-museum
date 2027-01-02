@@ -19,7 +19,7 @@ window.openOutside = function () {
 if (window.inKakao) window.openOutside();
 </script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20270102b">
+<link rel="stylesheet" href="style.css?v=20270102c">
 <script type="importmap">
 { "imports": { "three": "./lib/three.module.js", "three/addons/": "./lib/addons/" } }
 </script>
@@ -73,7 +73,7 @@ if (window.inKakao) window.openOutside();
 </div>
 
 <script type="module">
-const start = () => import('./src/main.js?v=20270102b'), k = document.getElementById('kakao');
+const start = () => import('./src/main.js?v=20270102c'), k = document.getElementById('kakao');
 if (window.inKakao) {   // 카카오톡 안에서는 무거운 전시를 미리 불러오지 않음
   k.hidden = false;
   document.getElementById('kakao-out').onclick = window.openOutside;

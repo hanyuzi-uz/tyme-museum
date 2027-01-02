@@ -147,6 +147,7 @@ body.is-mobile { position: fixed; inset: 0; touch-action: none; overscroll-behav
 .is-mobile #ctx-box { box-sizing: border-box; min-width: 0; width: 240px; padding: 12px 16px; gap: 6px; }
 .is-mobile #ctx-list { gap: 6px; }
 .is-mobile #ctx-list button { padding: 0 10px; min-height: 42px; font-size: 14px; }
+.is-mobile.at-screen #status { display: none !important; }
 .is-mobile.at-wall #map-btn, .is-mobile.at-wall #set-btn, .is-mobile.at-wall #full-btn, .is-mobile.at-wall #rotate { display: none !important; }
 @media (orientation: landscape) {
   .is-mobile #status { bottom: 4px; }
